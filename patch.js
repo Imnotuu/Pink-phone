@@ -246,7 +246,7 @@
         - 若仓库里有 splash.gif，自动播放 splash.gif
         - 若没有 splash.gif，自动播放内置原创柔光代码动画
      ========================================================= */
-  const GIF_PATH = 'splash.gif';
+  const GIF_PATH = 'splash.gif.GIF';
   const CFG_KEY = 'pink_splash_cfg_v2';
   const DEF_CFG = {
     enabled: true,
