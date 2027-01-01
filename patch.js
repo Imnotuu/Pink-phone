@@ -2,7 +2,7 @@
   'use strict';
   if (window.__PINK_PATCH_LOADED__) return;
   window.__PINK_PATCH_LOADED__ = true;
-  window.__PINK_PATCH_VER__ = 'p1.9';
+  window.__PINK_PATCH_VER__ = 'p2.0';
 
   const GIF_PRIMARY = 'splash.gif.GIF';
   const GIF_BACKUP = 'splash.gif';
@@ -14,8 +14,9 @@
   const BG_EDGE = { star: '#0f0b14', aurora: '#16111e', glass: '#140e16', light: '#EDEBF1' };
 
   /* =========================================================
-     1. p1.9：修复底部黑块/白块裁切 + 保留防键盘底栏悬空
-        关键：绝不在 html, body 上锁 height:100% + overflow:hidden
+     1. p2.0：彻底消除白边闪现 & 保留防键盘底栏悬空
+        关键：不锁 html/body height:100%+overflow:hidden；
+              只禁横向溢出和橡皮筋回弹；背景层微扩封死 1px 细白缝
      ========================================================= */
   const isPWA = window.navigator.standalone === true ||
     (window.matchMedia && (
@@ -32,12 +33,15 @@
     width: 100% !important;
     height: auto !important;
     min-height: 100lvh !important;
-    overflow: visible !important;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+    overscroll-behavior: none !important;
   }
   .stage {
     position: relative !important;
-    width: 100vw !important;
+    width: 100% !important;
     overflow: hidden !important;
+    overscroll-behavior: none !important;
   }
   html.is-pwa .stage {
     height: 100lvh !important;
@@ -53,40 +57,60 @@
     min-height: 0 !important;
     overflow: hidden !important;
   }
-  /* 壁纸层与锁屏层始终铺满整个物理屏幕（包括底部小黑条区域） */
+  /* 壁纸层与锁屏背景微扩封死 Retina 边缘 1px 白缝 */
   .wall, .wdim, .grain {
     position: fixed !important;
-    top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-    width: 100vw !important;
-    height: 100lvh !important;
+    top: -4px !important; left: -2px !important; right: -2px !important; bottom: -8px !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: calc(100lvh + 12px) !important;
+    background-size: cover !important;
+    background-position: center !important;
   }
   .lock {
     position: fixed !important;
     top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-    width: 100vw !important;
-    height: 100lvh !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 100lvh !important;
   }
   .lock.show .lock-bg {
     position: fixed !important;
-    top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-    width: 100vw !important;
-    height: 100lvh !important;
+    top: -4px !important; left: -2px !important; right: -2px !important; bottom: -8px !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: calc(100lvh + 12px) !important;
+    background-size: cover !important;
+    background-position: center !important;
   }
 }
 
-/* 开屏全屏无缝融合（p1.9：不裁切底部 + 原地接管无闪烁） */
+/* 开屏全屏无缝融合（p2.0：零负边距 + box-shadow 铺满安全区 + 硬件加速淡出） */
 #pink-splash {
   position: fixed !important;
-  top: -80px !important; left: -16px !important; right: -16px !important; bottom: -120px !important;
-  min-height: calc(100lvh + 200px) !important;
-  z-index: 9999 !important; overflow: hidden;
+  top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 100lvh !important;
+  z-index: 9999 !important;
+  overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  padding: calc(80px + env(safe-area-inset-top, 0px)) 28px calc(128px + env(safe-area-inset-bottom, 0px));
-  opacity: 1; transition: opacity .45s ease; touch-action: manipulation;
-  user-select: none; -webkit-user-select: none; isolation: isolate;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 24px calc(40px + env(safe-area-inset-bottom, 0px));
+  opacity: 1;
+  transition: opacity .45s ease;
+  touch-action: manipulation;
+  user-select: none; -webkit-user-select: none;
+  isolation: isolate;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 0 0 140px var(--ps-edge, #0f0b14);
 }
 #pink-splash.fade { opacity: 0; pointer-events: none; }
 #pink-splash.bg-star {
+  --ps-edge: #0f0b14;
   background-color: #0f0b14 !important;
   background-image:
     radial-gradient(ellipse at 24% 20%, rgba(255,192,222,.24) 0%, transparent 42%),
@@ -95,6 +119,7 @@
   color: rgba(255,232,243,.92);
 }
 #pink-splash.bg-aurora {
+  --ps-edge: #16111e;
   background-color: #16111e !important;
   background-image:
     radial-gradient(ellipse at 28% 24%, rgba(162,192,255,.24) 0%, transparent 42%),
@@ -103,6 +128,7 @@
   color: rgba(242,234,255,.92);
 }
 #pink-splash.bg-glass {
+  --ps-edge: #140e16;
   background-color: #140e16 !important;
   background-image:
     radial-gradient(circle at 50% 40%, rgba(92,54,78,.36) 0%, rgba(20,14,22,.82) 55%, #140e16 78%) !important;
@@ -110,6 +136,7 @@
   color: rgba(255,236,244,.92);
 }
 #pink-splash.bg-light {
+  --ps-edge: #EDEBF1;
   background-color: #EDEBF1 !important;
   background-image:
     radial-gradient(circle at 30% 22%, rgba(255,232,240,.85) 0%, transparent 44%),
@@ -146,7 +173,9 @@
   transform: translateX(-50%); border: 1px solid rgba(255,224,238,.28); background: rgba(255,255,255,.12);
   color: rgba(255,232,243,.92); font-size: 10.5px; letter-spacing: .12em; padding: 5px 15px; border-radius: 99px;
   cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  opacity: 1; transition: opacity .3s ease;
 }
+.pink-sp-skip.fade { opacity: 0; pointer-events: none; }
 .pink-sp-skip.lt { border-color: rgba(30,30,32,.12); background: rgba(255,255,255,.72); color: #2E2B31; }
 .ps-bgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 9px; }
 .ps-stat-ok { color: #347a56 !important; font-weight: 600; }
@@ -271,7 +300,7 @@
   };
 
   /* =========================================================
-     2. p1.9：开屏动画（立即解锁底色 + 原地接管零闪烁）
+     2. p2.0：开屏动画（不硬切 html/body 和 meta-tc，彻底消除闪白边）
      ========================================================= */
   const DEF_SPLASH = { enabled: true, bg: 'star', duration: 2.8, caption: '粉雾小手机' };
   let spCfg = { ...DEF_SPLASH };
@@ -287,43 +316,27 @@
   const saveSec = () => { try { localStorage.setItem(SEC_KEY, JSON.stringify(secCfg)); } catch (_) {} };
 
   const STAR_POINTS = [[12,16,3,0],[84,18,2.5,.4],[24,32,2,.9],[74,28,3.2,1.3],[10,64,2.8,.6],[88,58,2.2,1.1],[28,74,3,.2],[78,72,2.6,1.6],[48,12,2.2,.7],[18,48,2,1.5],[90,40,2.8,.3]];
-  let curOverlay = null, curSkip = null, hideTm = null, savedTc = null, activeSplashCol = null;
+  let curOverlay = null, curSkip = null, hideTm = null;
 
-  function lockSplashBg(bgKey) {
-    const col = BG_EDGE[bgKey] || '#0f0b14';
-    activeSplashCol = col;
-    // 只锁最外层 html/body，绝不染黑 .stage / #ph，确保下面锁屏/主屏时刻准备着
+  function clearPreStyles() {
     document.getElementById('pink-pre-bg')?.remove();
-    let lk = document.getElementById('pink-splash-bglock');
-    if (!lk) { lk = document.createElement('style'); lk.id = 'pink-splash-bglock'; document.head.appendChild(lk); }
-    lk.textContent = `html,body{background:${col}!important;background-color:${col}!important;}`;
-    const mt = document.getElementById('meta-tc');
-    if (mt) {
-      if (savedTc === null) savedTc = mt.getAttribute('content') || '#ECECF0';
-      mt.setAttribute('content', col);
-    }
-  }
-  function unlockSplashBg() {
     document.getElementById('pink-splash-bglock')?.remove();
-    document.getElementById('pink-pre-bg')?.remove();
-    const mt = document.getElementById('meta-tc');
-    // 只有 meta-tc 还是开屏色时才还原，避免覆盖 syncTC() 已经吸取的壁纸颜色
-    if (mt && savedTc !== null && (!activeSplashCol || mt.getAttribute('content') === activeSplashCol)) {
-      mt.setAttribute('content', savedTc);
-    }
-    savedTc = null;
-    activeSplashCol = null;
   }
 
   function closeSplash() {
     clearTimeout(hideTm);
-    // 关键修复：开始淡出的一瞬间就立刻解锁底色，彻底消灭进锁屏后的底部黑块！
-    unlockSplashBg();
     document.getElementById('pink-pre-splash')?.remove();
-    if (!curOverlay) return;
+    if (!curOverlay) { clearPreStyles(); return; }
     const el = curOverlay, sk = curSkip; curOverlay = null; curSkip = null;
-    el.classList.add('fade'); if (sk) sk.remove();
-    setTimeout(() => { el.remove(); snapTop(); }, 480);
+    // 在淡出前先让 pre-bg 退场，避免淡出后突然跳色；#pink-splash 自带 box-shadow 全屏覆盖不会漏白边
+    clearPreStyles();
+    if (sk) sk.classList.add('fade');
+    requestAnimationFrame(() => el.classList.add('fade'));
+    setTimeout(() => {
+      el.remove();
+      if (sk) sk.remove();
+      snapTop();
+    }, 480);
   }
 
   function makeSvgEl(isLight) {
@@ -363,7 +376,7 @@
     if (!document.body) return;
     const bg = spCfg.bg || 'star';
     const ms = Math.max(1800, Math.min(6000, Math.round((+spCfg.duration || 2.8) * 1000)));
-    lockSplashBg(bg);
+    const edge = BG_EDGE[bg] || '#0f0b14';
 
     let ov = adoptExisting ? document.getElementById('pink-pre-splash') : null;
     let img = null;
@@ -373,6 +386,7 @@
       ov.id = 'pink-splash';
       ov.removeAttribute('style');
       ov.className = 'bg-' + bg;
+      ov.style.setProperty('--ps-edge', edge);
       img = ov.querySelector('img');
       if (img) {
         img.className = 'ps-gif';
@@ -406,6 +420,7 @@
     } else {
       if (curOverlay) { clearTimeout(hideTm); curOverlay.remove(); curSkip?.remove(); curOverlay = null; curSkip = null; }
       ov = document.createElement('div'); ov.id = 'pink-splash'; ov.className = 'bg-' + bg;
+      ov.style.setProperty('--ps-edge', edge);
       ov.innerHTML = '<div class="ps-stars">' + STAR_POINTS.map(([x,y,s,d]) => `<i class="ps-dot" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s;"></i>`).join('') + '</div><div class="ps-glow"></div>';
       img = document.createElement('img'); img.className = 'ps-gif'; img.alt = '';
       img.decoding = 'sync'; img.setAttribute('fetchpriority', 'high');
@@ -417,6 +432,9 @@
       }
       document.body.appendChild(ov);
     }
+
+    // 下一帧移除 pre-bg，让 #pink-splash 自身 box-shadow 完整无缝接管四周边缘，不触发整页底色硬切
+    requestAnimationFrame(() => clearPreStyles());
 
     curSkip?.remove();
     const skip = document.createElement('button');
@@ -430,7 +448,7 @@
   }
 
   if (spCfg.enabled !== false && document.body) playSplash(true);
-  else { document.getElementById('pink-pre-splash')?.remove(); unlockSplashBg(); }
+  else { document.getElementById('pink-pre-splash')?.remove(); clearPreStyles(); }
 
   /* 锁屏密码双保险 */
   const heartSvg = f => `<svg width="21" height="18" viewBox="0 0 24 21" fill="${f?'var(--dk)':'none'}" stroke="var(--dk)" stroke-width="1.4"><path d="M12 19s-8.5-5.3-8.5-11.2A4.8 4.8 0 0 1 12 5.2a4.8 4.8 0 0 1 8.5 2.6C20.5 13.7 12 19 12 19z"/></svg>`;
