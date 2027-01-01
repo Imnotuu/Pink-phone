@@ -60,7 +60,7 @@ html.is-pwa .stage{height:100lvh;min-height:100lvh;}
     radial-gradient(circle at 50% 42%,#3a2335 0%,#201522 38%,#0f0b14 72%);
   color:rgba(255,232,243,.92);
 }
-html.sp-off #splash{display:none;}
+#sp-skip,#v-set .pad>.card:first-child{display:none!important;}
 #splash.sp-hide{display:none!important;}
 #splash.sp-fade{opacity:0;pointer-events:none;}
 #splash.bg-aurora,html.sp-bg-aurora #splash{
@@ -194,7 +194,7 @@ html.sp-off #splash{display:none;}
   </div>
   <div class="sp-glow"></div>
   <img class="sp-gif" id="sp-gif" src="splash.gif.GIF" alt="" decoding="sync" fetchpriority="high"/>
-  <div class="sp-cap" id="sp-cap">粉雾小手机</div>
+  <div class="sp-cap" id="sp-cap">Y1Y1</div>
   <button type="button" class="sp-skip" id="sp-skip">跳过</button>
 </div>
 <div class="stage"><div class="ph" id="ph">
@@ -324,10 +324,10 @@ document.addEventListener('focusout',schSnap,true);window.addEventListener('scro
 
 /* ===== 原生零闪烁开屏控制器（唯一节点，播放期间不抢底色） ===== */
 const SP_KEY='pink_splash_cfg_v3',SP_OFF='ps_off',SEC_KEY='pink_sec_v1';
-let spCfg={enabled:true,bg:'star',duration:2.8,caption:'粉雾小手机'};
-try{const r=localStorage.getItem(SP_KEY);if(r)spCfg={...spCfg,...JSON.parse(r)};}catch(_){}
-const saveSp=()=>{try{localStorage.setItem(SP_KEY,JSON.stringify(spCfg));localStorage.setItem(SP_OFF,spCfg.enabled===false?'1':'0');}catch(_){}};
-let _spOn=spCfg.enabled!==false,_spTm=null,_pendTC=null;
+let spCfg={enabled:true,bg:'light',duration:2.8,caption:'Y1Y1'};
+const saveSp=()=>{try{localStorage.setItem(SP_KEY,JSON.stringify(spCfg));localStorage.setItem(SP_OFF,'0');}catch(_){}};
+try{localStorage.setItem(SP_OFF,'0');}catch(_){}
+let _spOn=true,_spTm=null,_pendTC=null;
 const applyTC=c=>{document.getElementById('meta-tc')?.setAttribute('content',c);document.documentElement.style.background=c;document.body.style.background=c;$('.stage').style.background=c;$('#ph').style.background=c;};
 const spEl=$('#splash'),spGif=$('#sp-gif'),spCap=$('#sp-cap'),spSkip=$('#sp-skip');
 const spFallback=()=>{if(spEl.querySelector('.sp-ori'))return;spGif.style.display='none';const w=document.createElement('div');w.className='sp-ori';w.innerHTML=`<svg width="168" height="168" viewBox="0 0 184 184" fill="none"><g class="sp-arc-a"><circle cx="92" cy="92" r="64" stroke="rgba(255,182,212,.45)" stroke-width="1.2" stroke-dasharray="110 292" stroke-linecap="round"/><circle cx="92" cy="92" r="64" stroke="rgba(255,214,230,.88)" stroke-width="1.5" stroke-dasharray="48 354" stroke-dashoffset="180" stroke-linecap="round"/></g><g class="sp-arc-b"><circle cx="92" cy="92" r="46" stroke="rgba(255,214,230,.88)" stroke-width="1.1" stroke-dasharray="62 228" stroke-linecap="round"/></g><path fill="#FFD6E6" d="M92 68 L95.5 88.5 L116 92 L95.5 95.5 L92 116 L88.5 95.5 L68 92 L88.5 88.5 Z"/></svg>`;spEl.insertBefore(w,spCap);};
@@ -344,7 +344,6 @@ const runSp=(preview=false)=>{
   spGif.onerror=()=>{if(!tried2){tried2=true;spGif.src='splash.gif';}else{spFallback();if(!armed){armed=true;arm(ms);}}};
   if(spGif.complete&&spGif.naturalWidth>0){armed=true;arm(ms);}else arm(Math.max(ms+2200,5600));
 };
-spSkip.onclick=e=>{e.stopPropagation();closeSp();};spEl.onclick=closeSp;
 if(_spOn)runSp(false);
 
 let _db=null;const oDB=()=>_db||(_db=new Promise((rs,rj)=>{const r=indexedDB.open('PinkMiniPhoneDB',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('audio'))d.createObjectStore('audio');};r.onsuccess=()=>rs(r.result);r.onerror=()=>rj(r.error);}));
