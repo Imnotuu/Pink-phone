@@ -3,108 +3,247 @@
   if (window.__PINK_LOADER_ON__) return;
   window.__PINK_LOADER_ON__ = true;
 
-  /* 共用桌面图标防撞摆放器：保证「他」「ME」「游戏厅」永远各自占一格 */
-  const POS_KEY = 'pink_extra_app_pos_v1';
-  const loadPos = () => { try { return JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {}; } catch (_) { return {}; } };
-  const savePos = m => { try { localStorage.setItem(POS_KEY, JSON.stringify(m)); } catch (_) {} };
-  const occOf = (bd, skipCls) => {
-    const s = new Set();
-    bd.querySelectorAll(':scope > .cv-it').forEach(el => {
-      if (skipCls && el.classList.contains(skipCls)) return;
-      const mc = (el.style.gridColumn || '').match(/(\d+)\s*\/\s*span\s*(\d+)/);
-      const mr = (el.style.gridRow || '').match(/(\d+)\s*\/\s*span\s*(\d+)/);
-      if (!mc || !mr) return;
-      for (let r = +mr[1] - 1; r < +mr[1] - 1 + +mr[2]; r++) {
-        for (let c = +mc[1] - 1; c < +mc[1] - 1 + +mc[2]; c++) s.add(`${c},${r}`);
-      }
-    });
-    return s;
-  };
-  const findSlot = (id, skipCls) => {
-    const posMap = loadPos();
-    const saved = posMap[id];
-    const bds = Array.from(document.querySelectorAll('#pager .board[data-bd]'));
-    if (!bds.length) return null;
-    if (saved && Number.isInteger(saved.page)) {
-      const b = document.querySelector(`#pager .board[data-bd="${saved.page}"]`);
-      if (b && !occOf(b, skipCls).has(`${saved.col},${saved.row}`)) return { ...saved, board: b };
-    }
-    bds.sort((a, b) => (+a.dataset.bd === 1 ? -1 : +b.dataset.bd === 1 ? 1 : +a.dataset.bd - +b.dataset.bd));
-    for (const b of bds) {
-      const occ = occOf(b, skipCls);
-      for (let r = 0; r < 6; r++) {
-        for (let c = 0; c < 4; c++) {
-          if (!occ.has(`${c},${r}`)) {
-            const p = { page: +b.dataset.bd, col: c, row: r };
-            posMap[id] = p; savePos(posMap);
-            return { ...p, board: b };
-          }
-        }
+  const stEl = document.createElement('style');
+  stEl.textContent = `[data-cid^="ext_"] .grip{display:none!important;}.is-ed [data-cid^="ext_"]{cursor:grab;}`;
+  document.head.appendChild(stEl);
+
+  const OLD_POS_KEY = 'pink_extra_app_pos_v1';
+  const OLD_GAME_KEY = 'pink_game_app_pos_v1';
+  const registry = [];
+  const regMap = {};
+
+  const ov = (a, b) => a.page === b.page && a.id !== b.id &&
+    !(a.col + a.w <= b.col || b.col + b.w <= a.col || a.row + a.h <= b.row || b.row + b.h <= a.row);
+
+  const freeSpot = (pg, items) => {
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 4; c++) {
+        const cand = { id: '_', page: pg, col: c, row: r, w: 1, h: 1 };
+        if (!items.some(x => ov(cand, x))) return { col: c, row: r };
       }
     }
     return null;
   };
 
+  const getCurPg = () => {
+    const dots = Array.from(document.querySelectorAll('#p-dots .p-dot'));
+    const idx = dots.findIndex(d => d.classList.contains('on'));
+    return idx >= 0 ? idx : 0;
+  };
+
+  const readOldPos = id => {
+    try {
+      const m = JSON.parse(localStorage.getItem(OLD_POS_KEY) || '{}') || {};
+      if (m[id]) return m[id];
+      if (id === 'game') return JSON.parse(localStorage.getItem(OLD_GAME_KEY) || 'null');
+    } catch (_) {}
+    return null;
+  };
+
+  /* 清理旧版 Game.js 留下的不可跨页临时图标，统一由原生网格接管 */
+  function cleanLegacyGameTiles() {
+    document.getElementById('b-h-game')?.remove();
+    document.querySelectorAll('#pager .pink-game-tile:not(.pink-ext-tile)').forEach(el => el.remove());
+  }
+
+  let syncing = false;
+  function syncExtApps() {
+    if (syncing) return;
+    cleanLegacyGameTiles();
+    const p = window.__PP__;
+    const pg = document.getElementById('pager');
+    const dt = document.getElementById('h-dt');
+    if (!p || !pg || !pg.querySelector('.board[data-bd]') || !dt || !dt.textContent) return;
+
+    const st = p.getSt();
+    if (!st?.grid?.items) return;
+    syncing = true;
+    try {
+      const hidden = st.extHidden || {};
+      let added = false;
+
+      registry.forEach(def => {
+        const cid = 'ext_' + def.id;
+        if (hidden[def.id]) return;
+        if (st.grid.items.some(x => x.id === cid)) return;
+
+        const old = readOldPos(def.id);
+        let placed = null;
+        if (old && Number.isInteger(old.page) && old.page >= 0 && old.page < st.grid.pageCount &&
+            Number.isInteger(old.col) && Number.isInteger(old.row)) {
+          const cand = { id: cid, page: old.page, col: old.col, row: old.row, w: 1, h: 1 };
+          if (!st.grid.items.some(x => ov(cand, x))) {
+            placed = { page: old.page, col: old.col, row: old.row };
+          }
+        }
+        if (!placed) {
+          const order = [1, 0];
+          for (let i = 2; i < st.grid.pageCount; i++) order.push(i);
+          for (const page of order) {
+            if (page >= st.grid.pageCount) continue;
+            const sp = freeSpot(page, st.grid.items);
+            if (sp) { placed = { page, col: sp.col, row: sp.row }; break; }
+          }
+        }
+        if (!placed) {
+          st.grid.pageCount++;
+          placed = { page: st.grid.pageCount - 1, col: 0, row: 0 };
+        }
+        st.grid.items.push({
+          id: cid, type: 'ext', extId: def.id,
+          page: placed.page, col: placed.col, row: placed.row, w: 1, h: 1, rot: 0
+        });
+        added = true;
+      });
+
+      if (added) {
+        p.save();
+        syncing = false;
+        p.rHome();
+        return;
+      }
+
+      registry.forEach(def => {
+        const tile = pg.querySelector(`.cv-it[data-cid="ext_${def.id}"]`);
+        if (!tile) return;
+        tile.classList.add('pink-ext-tile', def.cls);
+        const inner = tile.querySelector('.cv-inner');
+        if (inner && !inner.querySelector('.cv-app')) {
+          inner.innerHTML = `<div class="cv-app"><div class="a-box gh">${def.svg}</div><span>${p.esc(def.label)}</span></div>`;
+        }
+        if (tile.classList.contains('sel') && document.getElementById('v-home')?.classList.contains('is-ed')) {
+          const nm = document.getElementById('sel-nm');
+          const edBtn = document.getElementById('sb-ed');
+          const dlBtn = document.getElementById('sb-dl');
+          if (nm) nm.textContent = def.label;
+          if (edBtn) edBtn.classList.add('hidden');
+          if (dlBtn) dlBtn.textContent = '收起';
+        }
+      });
+    } finally {
+      syncing = false;
+    }
+  }
+
+  let syncTimer = null;
+  const scheduleSync = () => {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncExtApps, 0);
+  };
+
+  const pgEl = document.getElementById('pager');
+  if (pgEl) {
+    new MutationObserver(() => syncExtApps()).observe(pgEl, { childList: true, subtree: true });
+  }
+
+  document.addEventListener('click', e => {
+    const tile = e.target?.closest?.('#pager .pink-ext-tile');
+    if (!tile) return;
+    if (document.getElementById('v-home')?.classList.contains('is-ed')) return;
+    const extId = tile.dataset.cid?.replace(/^ext_/, '');
+    const def = regMap[extId];
+    if (def) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      def.onOpen();
+    }
+  }, true);
+
+  document.addEventListener('click', e => {
+    if (!e.target?.closest?.('#sb-dl')) return;
+    const selEl = document.querySelector('#pager .cv-it.sel.pink-ext-tile');
+    if (!selEl) return;
+    const extId = selEl.dataset.cid?.replace(/^ext_/, '');
+    const p = window.__PP__;
+    if (p && extId) {
+      const st = p.getSt();
+      st.extHidden = st.extHidden || {};
+      st.extHidden[extId] = true;
+      p.save();
+    }
+  }, true);
+
+  document.addEventListener('click', e => {
+    if (!e.target?.closest?.('#b-rst-ly')) return;
+    setTimeout(() => {
+      const p = window.__PP__;
+      if (!p) return;
+      const st = p.getSt();
+      if (!st.grid.items.some(x => x.type === 'ext')) {
+        st.extHidden = {};
+        p.save();
+        syncExtApps();
+      }
+    }, 80);
+  });
+
+  document.addEventListener('click', e => {
+    if (!e.target?.closest?.('#b-add-it')) return;
+    setTimeout(() => {
+      const p = window.__PP__, mb = document.getElementById('mb');
+      if (!p || !mb) return;
+      const st = p.getSt();
+      const missing = registry.filter(d => !st.grid.items.some(x => x.id === 'ext_' + d.id));
+      if (!missing.length) return;
+
+      let wrap = mb.querySelector('.ext-restore-wrap');
+      if (!wrap) {
+        const hasNativeHidden = mb.querySelector('[data-ra]');
+        if (!hasNativeHidden) {
+          const sep = document.createElement('div'); sep.className = 'sep'; mb.appendChild(sep);
+          const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = '已收起的 App'; mb.appendChild(lbl);
+        }
+        wrap = document.createElement('div');
+        wrap.className = 'ext-restore-wrap';
+        wrap.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;';
+        mb.appendChild(wrap);
+      }
+      wrap.innerHTML = missing.map(d =>
+        `<button class="btn sm dk" data-rext="${p.esc(d.id)}">+ ${p.esc(d.label)}</button>`
+      ).join('');
+      wrap.querySelectorAll('[data-rext]').forEach(btn => btn.onclick = () => {
+        const def = regMap[btn.dataset.rext];
+        if (!def) return;
+        if (st.extHidden) delete st.extHidden[def.id];
+        let pg = getCurPg(), sp = freeSpot(pg, st.grid.items);
+        if (!sp) { st.grid.pageCount++; pg = st.grid.pageCount - 1; sp = { col: 0, row: 0 }; }
+        st.grid.items.push({
+          id: 'ext_' + def.id, type: 'ext', extId: def.id,
+          page: pg, col: sp.col, row: sp.row, w: 1, h: 1, rot: 0
+        });
+        p.save(); p.cM(); p.rHome();
+      });
+    }, 30);
+  });
+
   window.__PINK_HOME__ = {
-    mountApp({ id, label, svg, cls, onOpen }) {
-      const put = () => {
-        const pg = document.getElementById('pager');
-        if (!pg || !pg.querySelector('.board[data-bd]') || pg.querySelector('.' + cls)) return;
-        const sl = findSlot(id, cls); if (!sl) return;
-        const tile = document.createElement('div');
-        tile.className = `cv-it ${cls}`;
-        tile.dataset.cid = 'ext_' + id;
-        tile.style.gridColumn = `${sl.col + 1} / span 1`;
-        tile.style.gridRow = `${sl.row + 1} / span 1`;
-        tile.innerHTML = `<div class="cv-inner"><div class="cv-app"><div class="a-box gh">${svg}</div><span>${label}</span></div></div>`;
-        tile.onclick = e => {
-          if (document.getElementById('v-home')?.classList.contains('is-ed')) return;
-          e.stopPropagation(); onOpen();
-        };
-        tile.onpointerdown = e => {
-          if (!document.getElementById('v-home')?.classList.contains('is-ed')) return;
-          e.stopPropagation();
-          const er = tile.getBoundingClientRect(), ox = e.clientX - er.left, oy = e.clientY - er.top;
-          let g = null, mv = false, tgt = null; tile.setPointerCapture(e.pointerId);
-          tile.onpointermove = ev => {
-            if (!mv && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6) {
-              mv = true; g = tile.cloneNode(true); g.classList.add('cv-drag-ghost');
-              g.style.width = er.width + 'px'; g.style.height = er.height + 'px';
-              document.body.appendChild(g); tile.classList.add('dragging');
-            }
-            if (!mv) return;
-            const gx = ev.clientX - ox, gy = ev.clientY - oy;
-            g.style.left = gx + 'px'; g.style.top = gy + 'px';
-            const br = sl.board.getBoundingClientRect(), cw = (br.width - 27) / 4, ch = (br.height - 45) / 6;
-            const col = Math.max(0, Math.min(3, Math.round((gx - br.left) / (cw + 9))));
-            const row = Math.max(0, Math.min(5, Math.round((gy - br.top) / (ch + 9))));
-            tgt = occOf(sl.board, cls).has(`${col},${row}`) ? null : { col, row };
-          };
-          tile.onpointerup = () => {
-            tile.onpointermove = null; g?.remove(); tile.classList.remove('dragging');
-            if (mv && tgt) {
-              const pm = loadPos(); pm[id] = { page: sl.page, col: tgt.col, row: tgt.row }; savePos(pm);
-              tile.style.gridColumn = `${tgt.col + 1} / span 1`; tile.style.gridRow = `${tgt.row + 1} / span 1`;
-              window.__PP__?.toast(`已移动「${label}」`);
-            } else if (mv) window.__PP__?.toast('那个格子被占啦');
-          };
-        };
-        sl.board.appendChild(tile);
-      };
-      const pgEl = document.getElementById('pager');
-      if (pgEl) new MutationObserver(() => { if (!pgEl.querySelector('.' + cls)) setTimeout(put, 0); }).observe(pgEl, { childList: true });
-      setTimeout(put, 120); setTimeout(put, 460); setTimeout(put, 1000);
+    mountApp(def) {
+      if (!def || !def.id || regMap[def.id]) return;
+      regMap[def.id] = def;
+      registry.push(def);
+      scheduleSync();
     }
   };
 
-  /* 顺序加载各独立小抽屉（某个文件暂缺也不会影响其他软件） */
-  const MODS = ['He.js', 'Me.js', 'Link.js', 'Game.js', 'Wb.js'];
+  /* 把游戏厅接入原生跨页网格（无需再重新上传 Game.js） */
+  const GAME_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8.5 10.2v3.6M6.7 12h3.6"/><circle cx="15.2" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12.9" r=".9" fill="currentColor" stroke="none"/></svg>`;
+  window.__PINK_HOME__.mountApp({
+    id: 'game', label: '游戏厅', svg: GAME_SVG, cls: 'pink-game-tile',
+    onOpen: () => window.openPinkArcade?.()
+  });
+
+  setTimeout(syncExtApps, 120);
+  setTimeout(syncExtApps, 500);
+  setTimeout(syncExtApps, 1200);
+
+  /* 目录加载器（已预留 Widgets.js 位置，以后添小组件也不用动 patch.js） */
+  const MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Music.js', 'Game.js', 'Widgets.js'];
   const v = Date.now();
   const loadNext = i => {
     if (i >= MODS.length) return;
     const s = document.createElement('script');
     s.src = `${MODS[i]}?v=${v}`;
-    s.onload = () => loadNext(i + 1);
+    s.onload = () => { cleanLegacyGameTiles(); loadNext(i + 1); };
     s.onerror = () => loadNext(i + 1);
     document.body.appendChild(s);
   };
