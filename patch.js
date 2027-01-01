@@ -237,7 +237,7 @@
   setTimeout(syncExtApps, 1200);
 
   /* 目录加载器（已预留 Widgets.js 位置，以后添小组件也不用动 patch.js） */
-  const MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Music.js', 'Game.js', 'Widgets.js'];
+  const MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Music.js', 'Game.js', 'Widgets.js', 'Weather.js'];
   const v = Date.now();
   const loadNext = i => {
     if (i >= MODS.length) return;
