@@ -243,8 +243,8 @@
 
   /* =========================================================
      2. p1.2：永久内置开屏动画（所有人打开链接自动播放）
-        - 若仓库里有 splash.gif，自动播放 splash.gif
-        - 若没有 splash.gif，自动播放内置原创柔光代码动画
+        - 若仓库里有 splash.gif.GIF，自动播放 splash.gif.GIF
+        - 若没有 splash.gif.GIF，自动播放内置原创柔光代码动画
      ========================================================= */
   const GIF_PATH = 'splash.gif.GIF';
   const CFG_KEY = 'pink_splash_cfg_v2';
