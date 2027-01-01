@@ -572,6 +572,6 @@ $('#f-js').onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new Fil
 (async()=>{await loadSt();await loadFont();apG();rHome();setInterval(upCk,15000);if(st.security.enabled&&st.security.pin)showLk();})();
 })();
 </script>
-<script>(()=>{const s=document.createElement('script');s.src='patch.js?v='+Date.now();document.body.appendChild(s);})();</script>
+<script>(()=>{const d=document,s=d.createElement('script');if(localStorage.getItem('ps_off')!=='1'){const v=d.createElement('div');v.id='pink-pre-splash';v.style.cssText='position:fixed;inset:0;z-index:9998;background:radial-gradient(circle at 50% 42%,#3a2335 0%,#1f1420 45%,#0e0b12 100%)';d.body.appendChild(v);setTimeout(()=>v.remove(),3500);}s.src='patch.js?v='+Date.now();d.body.appendChild(s);})();</script>
 </body>
 </html>
