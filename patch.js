@@ -98,7 +98,7 @@
   };
 
   /* 顺序加载各独立小抽屉（某个文件暂缺也不会影响其他软件） */
-  const MODS = ['he.js', 'me.js', 'link.js', 'game.js'];
+  const MODS = ['He.js', 'Me.js', 'Link.js', 'Game.js'];
   const v = Date.now();
   const loadNext = i => {
     if (i >= MODS.length) return;
