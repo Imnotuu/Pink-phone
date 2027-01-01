@@ -2,13 +2,15 @@
   'use strict';
   if (window.__PINK_PATCH_LOADED__) return;
   window.__PINK_PATCH_LOADED__ = true;
-  window.__PINK_PATCH_VER__ = 'p1.4';
+  window.__PINK_PATCH_VER__ = 'p1.5';
 
-  const GIF_PATH = 'splash.gif.GIF';
+  const GIF_PATHS = ['splash.gif.GIF', 'splash.gif'];
   const SPLASH_CFG_KEY = 'pink_splash_cfg_v3';
   const SPLASH_OFF_KEY = 'ps_off';
   const SEC_KEY = 'pink_sec_v1';
   const ARC_KEY = 'pink_arcade_stats_v1';
+
+  const BG_EDGE = { star: '#0f0b14', aurora: '#16111e', glass: '#140e16', light: '#EDEBF1' };
 
   /* =========================================================
      1. p1.0：修复 iOS 键盘收起后底栏悬空、顶部被切掉
@@ -25,13 +27,16 @@
   .ph { height: 100% !important; min-height: 0 !important; }
 }
 
-/* 开屏动画层（p1.3） */
+/* 开屏动画层（p1.5 全屏铺满零白边 + 不隔离 mix-blend-mode） */
 #pink-splash {
-  position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+  position: fixed;
+  top: -64px; left: -12px; right: -12px; bottom: -96px;
+  z-index: 9999; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(28px + env(safe-area-inset-bottom, 0px));
-  opacity: 1; transition: opacity .5s ease; touch-action: manipulation;
+  padding: calc(84px + env(safe-area-inset-top, 0px)) 32px calc(124px + env(safe-area-inset-bottom, 0px));
+  opacity: 1; transition: opacity .48s ease; touch-action: manipulation;
   user-select: none; -webkit-user-select: none;
+  isolation: isolate;
 }
 #pink-splash.fade { opacity: 0; pointer-events: none; }
 #pink-splash.bg-star {
@@ -47,7 +52,7 @@
   color: rgba(242,234,255,.92);
 }
 #pink-splash.bg-glass {
-  background: radial-gradient(circle at 50% 42%, rgba(92,54,78,.36) 0%, rgba(20,14,22,.72) 100%);
+  background: radial-gradient(circle at 50% 42%, rgba(92,54,78,.36) 0%, rgba(20,14,22,.74) 100%);
   backdrop-filter: blur(26px) saturate(135%); -webkit-backdrop-filter: blur(26px) saturate(135%);
   color: rgba(255,236,244,.92);
 }
@@ -68,24 +73,30 @@
 .ps-dot { position: absolute; border-radius: 50%; background: rgba(255,236,246,.92); box-shadow: 0 0 8px rgba(255,186,218,.9); animation: psTwinkle 2.2s ease-in-out infinite; }
 #pink-splash.bg-light .ps-dot { background: rgba(214,150,178,.7); box-shadow: none; }
 @keyframes psTwinkle { 0%,100%{opacity:.2;transform:scale(.7)} 50%{opacity:1;transform:scale(1.25)} }
-#pink-splash .ps-gif { position: relative; z-index: 2; display: block; width: min(86vw,440px); max-height: 58vh; height: auto; object-fit: contain; animation: pinkSpIn .45s cubic-bezier(.22,.88,.32,1) both; }
-#pink-splash.bg-star .ps-gif, #pink-splash.bg-aurora .ps-gif, #pink-splash.bg-glass .ps-gif { mix-blend-mode: screen; filter: drop-shadow(0 0 18px rgba(255,184,216,.28)); }
+
+/* 直接放在 #pink-splash 内，不包额外 z-index 盒子，mix-blend-mode 才能完美去黑底 */
+#pink-splash .ps-gif {
+  position: relative; display: block; width: min(86vw,440px); max-height: 56vh; height: auto;
+  object-fit: contain; pointer-events: none;
+}
+#pink-splash.bg-star .ps-gif, #pink-splash.bg-aurora .ps-gif, #pink-splash.bg-glass .ps-gif {
+  mix-blend-mode: screen;
+}
 #pink-splash.bg-light .ps-gif { mix-blend-mode: normal; }
-@keyframes pinkSpIn { from{opacity:0;transform:scale(.94)} to{opacity:1;transform:scale(1)} }
-.ps-ori { position: relative; z-index: 2; width: 176px; height: 176px; display: flex; align-items: center; justify-content: center; }
+.ps-ori { position: relative; width: 176px; height: 176px; display: flex; align-items: center; justify-content: center; }
 .ps-svg { width: 100%; height: 100%; overflow: visible; }
 .ps-arc-a { transform-origin: 92px 92px; animation: psSpin 9s linear infinite; }
 .ps-arc-b { transform-origin: 92px 92px; animation: psSpinR 12s linear infinite; }
 @keyframes psSpin { to{transform:rotate(360deg)} }
 @keyframes psSpinR { to{transform:rotate(-360deg)} }
-.ps-cap { position: relative; z-index: 2; font-family: "Songti TC","Songti SC","Noto Serif SC",serif; font-size: 12px; letter-spacing: .28em; opacity: .76; text-align: center; margin-top: 2px; }
+.ps-cap { position: relative; font-family: "Songti TC","Songti SC","Noto Serif SC",serif; font-size: 12px; letter-spacing: .28em; opacity: .78; text-align: center; margin-top: 2px; }
 .pink-sp-skip {
-  position: absolute; z-index: 3; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%); border: 1px solid rgba(255,224,238,.28); background: rgba(255,255,255,.1);
-  color: inherit; font-size: 10.5px; letter-spacing: .12em; padding: 5px 15px; border-radius: 99px;
+  position: fixed; z-index: 10000; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); border: 1px solid rgba(255,224,238,.28); background: rgba(255,255,255,.12);
+  color: rgba(255,232,243,.92); font-size: 10.5px; letter-spacing: .12em; padding: 5px 15px; border-radius: 99px;
   cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
-#pink-splash.bg-light .pink-sp-skip { border-color: rgba(30,30,32,.12); background: rgba(255,255,255,.68); }
+.pink-sp-skip.lt { border-color: rgba(30,30,32,.12); background: rgba(255,255,255,.72); color: #2E2B31; }
 .ps-bgs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 9px; }
 .ps-stat-ok { color: #347a56 !important; font-weight: 600; }
 .ps-stat-warn { color: #a4495c !important; font-weight: 600; }
@@ -101,97 +112,39 @@
 #pink-arcade.open { display: flex; }
 .arc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .arc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.arc-card {
-  border-radius: 18px; padding: 12px 11px; cursor: pointer; display: flex; flex-direction: column;
-  gap: 6px; min-width: 0; transition: transform .12s;
-}
+.arc-card { border-radius: 18px; padding: 12px 11px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-width: 0; transition: transform .12s; }
 .arc-card:active { transform: scale(.96); }
-.arc-ic {
-  width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-  background: rgba(var(--ui-rgb), .78); border: 1px solid var(--br); color: var(--dk);
-  font-size: 18px; box-shadow: var(--ss);
-}
+.arc-ic { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(var(--ui-rgb), .78); border: 1px solid var(--br); color: var(--dk); font-size: 18px; box-shadow: var(--ss); }
 .arc-card b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arc-card .hint { font-size: 9.5px; line-height: 1.3; }
-.arc-stage {
-  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center;
-  padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 8px; overflow-y: auto; overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
-}
+.arc-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 8px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
 .arc-stage::-webkit-scrollbar { width: 0; }
-.arc-hud {
-  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
-}
-.arc-pill {
-  padding: 4px 10px; border-radius: 99px; font-family: var(--mn); font-size: 10.5px;
-  font-weight: 600; color: var(--ink);
-}
-.arc-cv {
-  border-radius: 18px; display: block; touch-action: none; user-select: none; -webkit-user-select: none;
-  max-width: 100%; box-shadow: var(--sh);
-}
+.arc-hud { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.arc-pill { padding: 4px 10px; border-radius: 99px; font-family: var(--mn); font-size: 10.5px; font-weight: 600; color: var(--ink); }
+.arc-cv { border-radius: 18px; display: block; touch-action: none; user-select: none; -webkit-user-select: none; max-width: 100%; box-shadow: var(--sh); }
 .arc-pad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 42px); gap: 6px; justify-content: center; }
 .arc-pad .btn { width: 48px; height: 42px; padding: 0; font-size: 15px; border-radius: 14px; }
-
-/* 2048 */
-.g2048-bd {
-  width: min(88vw, 324px); aspect-ratio: 1; padding: 8px; border-radius: 18px;
-  display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr);
-  gap: 7px; touch-action: none; user-select: none; -webkit-user-select: none;
-}
-.g2048-c {
-  border-radius: 12px; display: flex; align-items: center; justify-content: center;
-  font-family: var(--mn); font-weight: 700; font-size: 20px; transition: transform .1s, background .12s;
-  background: rgba(var(--ui-rgb), .42); color: var(--ink); border: 1px solid rgba(255,255,255,.55);
-}
-
-/* 连连看 & 消消乐 & 记忆翻牌 */
+.g2048-bd { width: min(88vw, 324px); aspect-ratio: 1; padding: 8px; border-radius: 18px; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 7px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.g2048-c { border-radius: 12px; display: flex; align-items: center; justify-content: center; font-family: var(--mn); font-weight: 700; font-size: 20px; transition: transform .1s, background .12s; background: rgba(var(--ui-rgb), .42); color: var(--ink); border: 1px solid rgba(255,255,255,.55); }
 .glnk-wrap { position: relative; width: min(92vw, 344px); padding: 6px; border-radius: 18px; touch-action: manipulation; }
 .glnk-bd { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
-.glnk-t {
-  aspect-ratio: 1; border-radius: 11px; display: flex; align-items: center; justify-content: center;
-  font-size: 20px; cursor: pointer; border: 1px solid var(--br); background: rgba(var(--ui-rgb), .74);
-  box-shadow: var(--ss); transition: transform .1s, opacity .15s; user-select: none;
-}
+.glnk-t { aspect-ratio: 1; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; border: 1px solid var(--br); background: rgba(var(--ui-rgb), .74); box-shadow: var(--ss); transition: transform .1s, opacity .15s; user-select: none; }
 .glnk-t.sel { outline: 2px solid var(--dk); outline-offset: -1px; transform: scale(.94); background: rgba(var(--ui-rgb), .95); }
 .glnk-t.empty { opacity: 0; pointer-events: none; }
 .glnk-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
-
 .gm3-bd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; width: min(92vw, 340px); padding: 6px; border-radius: 18px; touch-action: none; }
-.gm3-t {
-  aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  font-size: 19px; cursor: pointer; background: rgba(var(--ui-rgb), .68); border: 1px solid rgba(255,255,255,.78);
-  transition: transform .12s;
-}
+.gm3-t { aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 19px; cursor: pointer; background: rgba(var(--ui-rgb), .68); border: 1px solid rgba(255,255,255,.78); transition: transform .12s; }
 .gm3-t.sel { outline: 2px solid var(--dk); transform: scale(.9); }
-
 .gmem-bd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(88vw, 320px); }
-.gmem-c {
-  aspect-ratio: 1; perspective: 600px; cursor: pointer; background: transparent; border: 0; padding: 0;
-}
-.gmem-in {
-  position: relative; width: 100%; height: 100%; transition: transform .36s cubic-bezier(.22,.88,.32,1);
-  transform-style: preserve-3d;
-}
+.gmem-c { aspect-ratio: 1; perspective: 600px; cursor: pointer; background: transparent; border: 0; padding: 0; }
+.gmem-in { position: relative; width: 100%; height: 100%; transition: transform .36s cubic-bezier(.22,.88,.32,1); transform-style: preserve-3d; }
 .gmem-c.flip .gmem-in, .gmem-c.ok .gmem-in { transform: rotateY(180deg); }
-.gmem-f, .gmem-b {
-  position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  display: flex; align-items: center; justify-content: center; border: 1px solid var(--br); box-shadow: var(--ss);
-}
+.gmem-f, .gmem-b { position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid var(--br); box-shadow: var(--ss); }
 .gmem-f { background: var(--dk); color: #fff; font-family: var(--mn); font-size: 16px; }
 .gmem-b { background: rgba(var(--ui-rgb), .88); transform: rotateY(180deg); font-size: 26px; }
 .gmem-c.ok .gmem-b { opacity: .62; }
-
-/* 数独 */
-.gsud-bd {
-  display: grid; grid-template-columns: repeat(9, 1fr); width: min(94vw, 344px); aspect-ratio: 1;
-  border-radius: 14px; overflow: hidden; border: 2px solid var(--dk); background: rgba(var(--ui-rgb), .78);
-}
-.gsud-c {
-  display: flex; align-items: center; justify-content: center; font-family: var(--mn); font-size: 15px;
-  border-right: 1px solid var(--sep); border-bottom: 1px solid var(--sep); cursor: pointer; color: var(--ink);
-  user-select: none;
-}
+.gsud-bd { display: grid; grid-template-columns: repeat(9, 1fr); width: min(94vw, 344px); aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 2px solid var(--dk); background: rgba(var(--ui-rgb), .78); }
+.gsud-c { display: flex; align-items: center; justify-content: center; font-family: var(--mn); font-size: 15px; border-right: 1px solid var(--sep); border-bottom: 1px solid var(--sep); cursor: pointer; color: var(--ink); user-select: none; }
 .gsud-c.b-r { border-right: 1.8px solid var(--dk); }
 .gsud-c.b-b { border-bottom: 1.8px solid var(--dk); }
 .gsud-c.fix { font-weight: 700; background: rgba(30,30,32,.06); }
@@ -200,36 +153,14 @@
 .gsud-c.err { color: #b8324a !important; background: rgba(255,212,220,.55); }
 .gsud-pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(94vw, 344px); }
 .gsud-pad .btn { padding: 8px 0; font-family: var(--mn); font-size: 14px; border-radius: 12px; }
-
-/* 蜘蛛纸牌 */
-.gsp-cols {
-  width: 100%; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2.5px;
-  min-height: 290px; align-items: start;
-}
-.gsp-col {
-  position: relative; min-height: 62px; border-radius: 7px; border: 1px dashed rgba(30,30,32,.14);
-  background: rgba(var(--ui-rgb), .18);
-}
-.gsp-k {
-  position: absolute; left: 0; right: 0; height: 46px; border-radius: 6px; font-family: var(--mn);
-  font-size: 9.5px; font-weight: 700; padding: 2px 1.5px; line-height: 1.05; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  border: 1px solid rgba(30,30,32,.2); box-shadow: 0 2px 5px rgba(0,0,0,.09); user-select: none;
-  background: rgba(255,255,255,.95); color: #1e1e20; overflow: hidden;
-}
-.gsp-k.dn {
-  background: var(--dk); border-color: rgba(255,255,255,.45); color: transparent; height: 34px;
-}
+.gsp-cols { width: 100%; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2.5px; min-height: 290px; align-items: start; }
+.gsp-col { position: relative; min-height: 62px; border-radius: 7px; border: 1px dashed rgba(30,30,32,.14); background: rgba(var(--ui-rgb), .18); }
+.gsp-k { position: absolute; left: 0; right: 0; height: 46px; border-radius: 6px; font-family: var(--mn); font-size: 9.5px; font-weight: 700; padding: 2px 1.5px; line-height: 1.05; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; border: 1px solid rgba(30,30,32,.2); box-shadow: 0 2px 5px rgba(0,0,0,.09); user-select: none; background: rgba(255,255,255,.95); color: #1e1e20; overflow: hidden; }
+.gsp-k.dn { background: var(--dk); border-color: rgba(255,255,255,.45); color: transparent; height: 34px; }
 .gsp-k.red { color: #b8324a; }
 .gsp-k.sel { outline: 2px solid var(--dk); transform: translateY(-3px); z-index: 50 !important; background: #fff; box-shadow: 0 6px 14px rgba(0,0,0,.18); }
-
-/* 幸运签筒 */
 .glot-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 22px 12px; width: 100%; }
-.glot-cup {
-  width: 118px; height: 146px; border-radius: 14px 14px 28px 28px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 4px; cursor: pointer; position: relative;
-  background: var(--dk); color: #fff; border: 2px solid rgba(255,255,255,.72); box-shadow: var(--sh);
-}
+.glot-cup { width: 118px; height: 146px; border-radius: 14px 14px 28px 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; position: relative; background: var(--dk); color: #fff; border: 2px solid rgba(255,255,255,.72); box-shadow: var(--sh); }
 .glot-cup.shake { animation: glShk .65s ease; }
 @keyframes glShk { 0%,100%{transform:rotate(0)} 15%{transform:rotate(-11deg)} 30%{transform:rotate(11deg)} 45%{transform:rotate(-9deg)} 60%{transform:rotate(9deg)} 75%{transform:rotate(-5deg)} 90%{transform:rotate(4deg)} }
 .glot-res { width: min(86vw, 310px); border-radius: 20px; padding: 16px; text-align: center; }
@@ -275,7 +206,7 @@
   };
 
   /* =========================================================
-     2. p1.3：开屏配置 & 锁屏密码双保险（完整保留）
+     2. p1.5：开屏动画（全屏染底绝无白条 + 等 GIF 出来再计时）
      ========================================================= */
   const DEF_SPLASH = { enabled: true, bg: 'star', duration: 2.8, caption: '粉雾小手机' };
   let spCfg = { ...DEF_SPLASH };
@@ -291,43 +222,118 @@
   const saveSec = () => { try { localStorage.setItem(SEC_KEY, JSON.stringify(secCfg)); } catch (_) {} };
 
   const STAR_POINTS = [[12,16,3,0],[84,18,2.5,.4],[24,32,2,.9],[74,28,3.2,1.3],[10,68,2.8,.6],[88,62,2.2,1.1],[28,80,3,.2],[78,82,2.6,1.6],[48,12,2.2,.7],[56,86,2.4,1],[18,50,2,1.5],[90,40,2.8,.3]];
-  let curOverlay = null, hideTm = null;
+  let curOverlay = null, curSkip = null, hideTm = null, hardTm = null, savedBg = null;
+
+  function setPageBgForSplash(bgKey) {
+    const col = BG_EDGE[bgKey] || '#0f0b14';
+    if (!savedBg) {
+      savedBg = {
+        h: document.documentElement.style.backgroundColor,
+        b: document.body.style.backgroundColor,
+        tc: document.getElementById('meta-tc')?.getAttribute('content') || '#ECECF0'
+      };
+    }
+    document.documentElement.style.backgroundColor = col;
+    document.body.style.backgroundColor = col;
+    document.getElementById('meta-tc')?.setAttribute('content', col);
+  }
+  function restorePageBg() {
+    if (!savedBg) return;
+    document.documentElement.style.backgroundColor = savedBg.h;
+    document.body.style.backgroundColor = savedBg.b;
+    document.getElementById('meta-tc')?.setAttribute('content', savedBg.tc);
+    savedBg = null;
+  }
+
   function closeSplash() {
     document.getElementById('pink-pre-splash')?.remove();
-    if (!curOverlay) return;
-    clearTimeout(hideTm);
-    const el = curOverlay; curOverlay = null;
+    clearTimeout(hideTm); clearTimeout(hardTm);
+    if (!curOverlay) { restorePageBg(); return; }
+    const el = curOverlay, sk = curSkip;
+    curOverlay = null; curSkip = null;
     el.classList.add('fade');
-    setTimeout(() => { el.remove(); snapTop(); }, 540);
+    if (sk) sk.remove();
+    setTimeout(() => { el.remove(); restorePageBg(); snapTop(); }, 500);
   }
+
+  function makeSvgEl(isLight) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ps-ori';
+    wrap.innerHTML = `<svg class="ps-svg" viewBox="0 0 184 184" fill="none"><g class="ps-arc-a"><circle cx="92" cy="92" r="64" stroke="${isLight?'rgba(186,132,154,.5)':'rgba(255,182,212,.45)'}" stroke-width="1.2" stroke-dasharray="110 292" stroke-linecap="round"/><circle cx="92" cy="92" r="64" stroke="${isLight?'rgba(58,58,64,.42)':'rgba(255,214,230,.88)'}" stroke-width="1.5" stroke-dasharray="48 354" stroke-dashoffset="180" stroke-linecap="round"/></g><g class="ps-arc-b"><circle cx="92" cy="92" r="46" stroke="${isLight?'rgba(58,58,64,.42)':'rgba(255,214,230,.88)'}" stroke-width="1.1" stroke-dasharray="62 228" stroke-linecap="round"/></g><path fill="${isLight?'#C98FA7':'#FFD6E6'}" d="M92 68 L95.5 88.5 L116 92 L95.5 95.5 L92 116 L88.5 95.5 L68 92 L88.5 88.5 Z"/></svg>`;
+    return wrap;
+  }
+
   function playSplash() {
     if (!document.body) return;
-    if (curOverlay) { clearTimeout(hideTm); curOverlay.remove(); curOverlay = null; }
+    if (curOverlay) { clearTimeout(hideTm); clearTimeout(hardTm); curOverlay.remove(); curSkip?.remove(); curOverlay = null; curSkip = null; }
     const bg = spCfg.bg || 'star';
+    setPageBgForSplash(bg);
+
     const ov = document.createElement('div');
     ov.id = 'pink-splash'; ov.className = 'bg-' + bg;
     ov.innerHTML = '<div class="ps-stars">' + STAR_POINTS.map(([x,y,s,d]) => `<i class="ps-dot" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s;"></i>`).join('') + '</div><div class="ps-glow"></div>';
-    const holder = document.createElement('div');
-    holder.style.cssText = 'position:relative;z-index:2;display:flex;align-items:center;justify-content:center;min-height:140px;';
-    ov.appendChild(holder);
+
+    // 直接把 GIF 放进 #pink-splash，绝不包带 z-index 的 div（保证 mix-blend-mode 去黑底 100% 生效！）
     const img = document.createElement('img');
-    img.className = 'ps-gif'; img.alt = ''; img.src = GIF_PATH;
-    img.onerror = () => {
-      const il = bg === 'light';
-      holder.innerHTML = `<div class="ps-ori"><svg class="ps-svg" viewBox="0 0 184 184" fill="none"><g class="ps-arc-a"><circle cx="92" cy="92" r="64" stroke="${il?'rgba(186,132,154,.5)':'rgba(255,182,212,.45)'}" stroke-width="1.2" stroke-dasharray="110 292" stroke-linecap="round"/><circle cx="92" cy="92" r="64" stroke="${il?'rgba(58,58,64,.42)':'rgba(255,214,230,.88)'}" stroke-width="1.5" stroke-dasharray="48 354" stroke-dashoffset="180" stroke-linecap="round"/></g><g class="ps-arc-b"><circle cx="92" cy="92" r="46" stroke="${il?'rgba(58,58,64,.42)':'rgba(255,214,230,.88)'}" stroke-width="1.1" stroke-dasharray="62 228" stroke-linecap="round"/></g><path fill="${il?'#C98FA7':'#FFD6E6'}" d="M92 68 L95.5 88.5 L116 92 L95.5 95.5 L92 116 L88.5 95.5 L68 92 L88.5 88.5 Z"/></svg></div>`;
-    };
-    holder.appendChild(img);
-    if (spCfg.caption?.trim()) { const cap = document.createElement('div'); cap.className = 'ps-cap'; cap.textContent = spCfg.caption.trim(); ov.appendChild(cap); }
-    const skip = document.createElement('button'); skip.type = 'button'; skip.className = 'pink-sp-skip'; skip.textContent = '跳过';
+    img.className = 'ps-gif'; img.alt = '';
+    ov.appendChild(img);
+
+    let capEl = null;
+    if (spCfg.caption?.trim()) {
+      capEl = document.createElement('div'); capEl.className = 'ps-cap'; capEl.textContent = spCfg.caption.trim();
+      ov.appendChild(capEl);
+    }
+
+    const skip = document.createElement('button');
+    skip.type = 'button'; skip.className = 'pink-sp-skip' + (bg === 'light' ? ' lt' : ''); skip.textContent = '跳过';
     skip.onclick = e => { e.stopPropagation(); closeSplash(); };
-    ov.appendChild(skip); ov.onclick = closeSplash;
-    document.body.appendChild(ov); curOverlay = ov;
+    ov.onclick = closeSplash;
+
+    document.body.appendChild(ov);
+    document.body.appendChild(skip);
+    curOverlay = ov; curSkip = skip;
     document.getElementById('pink-pre-splash')?.remove();
-    hideTm = setTimeout(closeSplash, Math.max(1400, Math.min(6000, Math.round((+spCfg.duration || 2.8) * 1000))));
+
+    const ms = Math.max(1600, Math.min(6000, Math.round((+spCfg.duration || 2.8) * 1000)));
+    let timerStarted = false;
+    const startTimer = () => {
+      if (timerStarted || curOverlay !== ov) return;
+      timerStarted = true;
+      hideTm = setTimeout(closeSplash, ms);
+    };
+
+    // 尝试加载仓库里的 GIF（先试 splash.gif.GIF，再试 splash.gif，最后回退到原创旋转星光）
+    let idx = 0;
+    const showFallback = () => {
+      if (curOverlay !== ov) return;
+      img.remove();
+      const svg = makeSvgEl(bg === 'light');
+      ov.insertBefore(svg, capEl || null);
+      startTimer();
+    };
+    const tryNext = () => {
+      if (idx >= GIF_PATHS.length) return showFallback();
+      const path = GIF_PATHS[idx++];
+      img.onload = () => { if (img.naturalWidth > 0) startTimer(); else tryNext(); };
+      img.onerror = tryNext;
+      img.src = path;
+      if (img.complete && img.naturalWidth > 0) startTimer();
+    };
+    tryNext();
+
+    // 安全兜底：万一网超慢，最多等 4 秒自动开始收尾，绝不卡死在开屏
+    hardTm = setTimeout(() => {
+      if (!timerStarted && curOverlay === ov) {
+        if (!img.complete || img.naturalWidth === 0) showFallback();
+        else startTimer();
+      }
+    }, 4000);
   }
+
   if (spCfg.enabled !== false && document.body) playSplash();
   else document.getElementById('pink-pre-splash')?.remove();
 
+  /* 锁屏密码双保险 */
   const heartSvg = f => `<svg width="21" height="18" viewBox="0 0 24 21" fill="${f?'var(--dk)':'none'}" stroke="var(--dk)" stroke-width="1.4"><path d="M12 19s-8.5-5.3-8.5-11.2A4.8 4.8 0 0 1 12 5.2a4.8 4.8 0 0 1 8.5 2.6C20.5 13.7 12 19 12 19z"/></svg>`;
   let pinBuf = '';
   const paintHearts = () => { const h = document.getElementById('hts'); if (h) h.innerHTML = [0,1,2,3].map(i => heartSvg(i < pinBuf.length)).join(''); };
@@ -414,7 +420,7 @@
   function mountSplashCard() {
     const pad = document.querySelector('#v-set .pad'); if (!pad || document.getElementById('pink-splash-card')) return;
     const card = document.createElement('div'); card.className = 'card gl'; card.id = 'pink-splash-card';
-    card.innerHTML = `<div class="lbl">开屏动画（永久内置 · 所有人可见）</div><div class="ps-bgs"><button class="btn sm" data-psbg="star">粉雾星夜</button><button class="btn sm" data-psbg="aurora">暮光极光</button><button class="btn sm" data-psbg="glass">毛玻璃暗</button><button class="btn sm" data-psbg="light">柔雾白</button></div><div class="fld"><label class="lbl">底部小字</label><input class="inp" id="ps-cap" placeholder="粉雾小手机"/></div><div class="fld"><label class="lbl">播放时长：<span id="ps-dv">2.8s</span></label><input type="range" id="ps-dur" min="1.4" max="5.0" step="0.2" value="2.8"/></div><div class="swr"><span>打开时自动播放</span><button class="sw on" id="ps-on"></button></div><button class="btn sm dk" style="width:100%;margin-top:6px;" id="ps-pv">立即预览效果</button>`;
+    card.innerHTML = `<div class="lbl">开屏动画（永久内置 · 所有人可见）</div><div class="ps-bgs"><button class="btn sm" data-psbg="star">粉雾星夜</button><button class="btn sm" data-psbg="aurora">暮光极光</button><button class="btn sm" data-psbg="glass">毛玻璃暗</button><button class="btn sm" data-psbg="light">柔雾白</button></div><div class="fld"><label class="lbl">底部小字</label><input class="inp" id="ps-cap" placeholder="粉雾小手机"/></div><div class="fld"><label class="lbl">播放时长：<span id="ps-dv">2.8s</span></label><input type="range" id="ps-dur" min="1.6" max="5.0" step="0.2" value="2.8"/></div><div class="swr"><span>打开时自动播放</span><button class="sw on" id="ps-on"></button></div><button class="btn sm dk" style="width:100%;margin-top:6px;" id="ps-pv">立即预览效果</button>`;
     pad.insertBefore(card, pad.firstChild);
     const sync = () => {
       card.querySelector('#ps-on').classList.toggle('on', spCfg.enabled !== false);
@@ -447,9 +453,7 @@
     return {
       dk: (cs.getPropertyValue('--dk') || '#222225').trim(),
       ink: (cs.getPropertyValue('--ink') || '#1E1E20').trim(),
-      uiRgb: (cs.getPropertyValue('--ui-rgb') || '255,255,255').trim(),
-      bm: (cs.getPropertyValue('--bme') || '#222225').trim(),
-      ba: (cs.getPropertyValue('--bai') || '#FFFFFF').trim()
+      uiRgb: (cs.getPropertyValue('--ui-rgb') || '255,255,255').trim()
     };
   };
   const lum = hex => {
@@ -484,80 +488,43 @@
     const ph = document.getElementById('ph') || document.body;
     arcEl = document.createElement('div');
     arcEl.id = 'pink-arcade';
-    arcEl.innerHTML = `
-      <div class="top gh">
-        <button class="btn sq" id="arc-back">&#9664;&#xFE0E;</button>
-        <div class="top-tw">
-          <div class="top-t" id="arc-title">游戏厅</div>
-          <span class="top-s" id="arc-sub">12 款小游戏 · 主题跟随系统</span>
-        </div>
-        <button class="btn sm hidden" id="arc-re">重开</button>
-      </div>
-      <div class="arc-body" id="arc-body"></div>
-    `;
+    arcEl.innerHTML = `<div class="top gh"><button class="btn sq" id="arc-back">&#9664;&#xFE0E;</button><div class="top-tw"><div class="top-t" id="arc-title">游戏厅</div><span class="top-s" id="arc-sub">12 款小游戏 · 主题跟随系统</span></div><button class="btn sm hidden" id="arc-re">重开</button></div><div class="arc-body" id="arc-body"></div>`;
     ph.appendChild(arcEl);
-    arcEl.querySelector('#arc-back').onclick = () => {
-      if (arcEl.dataset.mode === 'game') { stopGame(); renderLobby(); }
-      else { stopGame(); arcEl.classList.remove('open'); }
-    };
+    arcEl.querySelector('#arc-back').onclick = () => { if (arcEl.dataset.mode === 'game') { stopGame(); renderLobby(); } else { stopGame(); arcEl.classList.remove('open'); } };
     return arcEl;
   }
 
   function renderLobby() {
-    const el = ensureArcade();
-    el.dataset.mode = 'lobby';
+    const el = ensureArcade(); el.dataset.mode = 'lobby';
     el.querySelector('#arc-title').textContent = '游戏厅';
     el.querySelector('#arc-sub').textContent = '12 款小游戏 · 主题跟随系统';
     el.querySelector('#arc-re').classList.add('hidden');
     const body = el.querySelector('#arc-body');
     const cats = [['all', '全部'], ['cs', '休闲'], ['pz', '益智'], ['cd', '牌棋']];
     const list = GAMES.filter(g => curCat === 'all' || g.cat === curCat);
-    body.innerHTML = `
-      <div class="fbar">${cats.map(([k, n]) => `<button class="ft ${curCat === k ? 'on' : ''}" data-ac="${k}">${n}</button>`).join('')}</div>
-      <div class="scy"><div class="pad"><div class="arc-grid">
-        ${list.map(g => {
-          const b = stats[g.id];
-          const bTxt = b !== undefined ? `最佳 ${b}${g.u}` : '未游玩';
-          return `<div class="arc-card gl" data-ag="${g.id}"><div class="row"><div class="arc-ic">${g.ic}</div><span class="tg">${bTxt}</span></div><b>${g.n}</b><span class="hint">${g.d}</span></div>`;
-        }).join('')}
-      </div></div></div>
-    `;
+    body.innerHTML = `<div class="fbar">${cats.map(([k, n]) => `<button class="ft ${curCat === k ? 'on' : ''}" data-ac="${k}">${n}</button>`).join('')}</div><div class="scy"><div class="pad"><div class="arc-grid">${list.map(g => { const b = stats[g.id]; return `<div class="arc-card gl" data-ag="${g.id}"><div class="row"><div class="arc-ic">${g.ic}</div><span class="tg">${b !== undefined ? `最佳 ${b}${g.u}` : '未游玩'}</span></div><b>${g.n}</b><span class="hint">${g.d}</span></div>`; }).join('')}</div></div></div>`;
     body.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { curCat = b.dataset.ac; renderLobby(); });
     body.querySelectorAll('[data-ag]').forEach(c => c.onclick = () => launchGame(c.dataset.ag));
   }
 
   function launchGame(id) {
-    stopGame();
-    const g = GAMES.find(x => x.id === id); if (!g) return;
-    const el = ensureArcade();
-    el.dataset.mode = 'game';
-    el.querySelector('#arc-title').textContent = g.n;
-    el.querySelector('#arc-sub').textContent = g.d;
-    const reBtn = el.querySelector('#arc-re');
-    reBtn.classList.remove('hidden');
-    const body = el.querySelector('#arc-body');
-    body.innerHTML = '<div class="arc-stage" id="arc-stage"></div>';
+    stopGame(); const g = GAMES.find(x => x.id === id); if (!g) return;
+    const el = ensureArcade(); el.dataset.mode = 'game';
+    el.querySelector('#arc-title').textContent = g.n; el.querySelector('#arc-sub').textContent = g.d;
+    const reBtn = el.querySelector('#arc-re'); reBtn.classList.remove('hidden'); reBtn.onclick = () => launchGame(id);
+    const body = el.querySelector('#arc-body'); body.innerHTML = '<div class="arc-stage" id="arc-stage"></div>';
     const stage = body.querySelector('#arc-stage');
-    reBtn.onclick = () => launchGame(id);
-    const map = {
-      '2048': g2048, fruit: gFruit, link: gLink, tetris: gTetris, melon: gMelon,
-      sudoku: gSudoku, mem: gMem, spider: gSpider, gomoku: gGomoku, snake: gSnake,
-      match3: gMatch3, lot: gLot
-    };
+    const map = { '2048': g2048, fruit: gFruit, link: gLink, tetris: gTetris, melon: gMelon, sudoku: gSudoku, mem: gMem, spider: gSpider, gomoku: gGomoku, snake: gSnake, match3: gMatch3, lot: gLot };
     if (map[id]) curCleanup = map[id](stage) || null;
   }
 
   window.openPinkArcade = () => { ensureArcade().classList.add('open'); renderLobby(); };
 
-  // 主屏右上角添加简洁玻璃「游戏」按钮（绝不碰撞任何组件布局）
   function mountHomeBtn() {
     const hsBar = document.querySelector('#v-home .hs-bar');
     if (!hsBar || document.getElementById('b-h-game')) return;
-    const lkBtn = hsBar.querySelector('#b-h-lk');
-    if (!lkBtn || !lkBtn.parentNode) return;
-    const btn = document.createElement('button');
-    btn.id = 'b-h-game';
-    btn.className = 'btn sm gs';
+    const lkBtn = hsBar.querySelector('#b-h-lk'); if (!lkBtn?.parentNode) return;
+    const btn = document.createElement('button'); btn.id = 'b-h-game'; btn.className = 'btn sm gs';
     btn.style.cssText = 'height:28px;padding:0 10px;border-radius:99px;font-size:10.5px;';
     btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 10v4M6 12h4M15.5 11h.01M17.5 13h.01"/></svg><span>游戏</span>`;
     btn.onclick = () => window.openPinkArcade();
@@ -565,237 +532,91 @@
   }
   mountHomeBtn();
 
-  /* -------------------- 小游戏 1：2048 -------------------- */
+  /* --- 12 款小游戏 --- */
   function g2048(st) {
-    let b = Array(16).fill(0), sc = 0;
-    const th = theme();
+    let b = Array(16).fill(0), sc = 0; const th = theme();
     const add = () => { const e = []; b.forEach((v, i) => { if (!v) e.push(i); }); if (e.length) b[e[Math.floor(Math.random() * e.length)]] = Math.random() < .88 ? 2 : 4; };
     add(); add();
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="g2s">分数 0</span><span class="arc-pill gs">最佳 ${stats['2048'] || 0}</span></div><div class="g2048-bd gl" id="g2bd"></div><div class="hint">在棋盘上上下左右滑动</div>`;
     const bd = st.querySelector('#g2bd');
-    const cFor = v => {
-      if (!v) return { bg: `rgba(${th.uiRgb},.36)`, tx: th.ink };
-      const lv = Math.min(11, Math.log2(v));
-      if (lv >= 4) return { bg: th.dk, tx: lum(th.dk) < 165 ? '#fff' : '#1e1e20', op: (.48 + lv * .048).toFixed(2) };
-      return { bg: `rgba(${th.uiRgb},${Math.min(.96, .58 + lv * .1)})`, tx: th.ink };
-    };
-    const draw = () => {
-      st.querySelector('#g2s').textContent = `分数 ${sc}`;
-      bd.innerHTML = b.map(v => {
-        const c = cFor(v);
-        return `<div class="g2048-c" style="background:${c.bg};color:${c.tx};opacity:${c.op || 1};font-size:${v >= 1024 ? 14 : v >= 128 ? 17 : 20}px;">${v || ''}</div>`;
-      }).join('');
-    };
-    const slide = row => {
-      const f = row.filter(Boolean);
-      for (let i = 0; i < f.length - 1; i++) { if (f[i] === f[i + 1]) { f[i] *= 2; sc += f[i]; f.splice(i + 1, 1); } }
-      while (f.length < 4) f.push(0);
-      return f;
-    };
+    const cFor = v => { if (!v) return { bg: `rgba(${th.uiRgb},.36)`, tx: th.ink }; const lv = Math.min(11, Math.log2(v)); if (lv >= 4) return { bg: th.dk, tx: lum(th.dk) < 165 ? '#fff' : '#1e1e20', op: (.48 + lv * .048).toFixed(2) }; return { bg: `rgba(${th.uiRgb},${Math.min(.96, .58 + lv * .1)})`, tx: th.ink }; };
+    const draw = () => { st.querySelector('#g2s').textContent = `分数 ${sc}`; bd.innerHTML = b.map(v => { const c = cFor(v); return `<div class="g2048-c" style="background:${c.bg};color:${c.tx};opacity:${c.op || 1};font-size:${v >= 1024 ? 14 : v >= 128 ? 17 : 20}px;">${v || ''}</div>`; }).join(''); };
+    const slide = row => { const f = row.filter(Boolean); for (let i = 0; i < f.length - 1; i++) if (f[i] === f[i + 1]) { f[i] *= 2; sc += f[i]; f.splice(i + 1, 1); } while (f.length < 4) f.push(0); return f; };
     const move = dir => {
       const old = b.join(',');
-      for (let i = 0; i < 4; i++) {
-        let line = [];
-        for (let j = 0; j < 4; j++) line.push(dir === 'l' || dir === 'r' ? b[i * 4 + j] : b[j * 4 + i]);
-        if (dir === 'r' || dir === 'd') line.reverse();
-        line = slide(line);
-        if (dir === 'r' || dir === 'd') line.reverse();
-        for (let j = 0; j < 4; j++) { if (dir === 'l' || dir === 'r') b[i * 4 + j] = line[j]; else b[j * 4 + i] = line[j]; }
-      }
-      if (b.join(',') !== old) {
-        add(); setBest('2048', sc); draw();
-        if (!b.includes(0)) {
-          let ok = false;
-          for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-            const v = b[r * 4 + c];
-            if ((c < 3 && v === b[r * 4 + c + 1]) || (r < 3 && v === b[(r + 1) * 4 + c])) ok = true;
-          }
-          if (!ok) say(`游戏结束！得分 ${sc}`);
-        }
-      }
+      for (let i = 0; i < 4; i++) { let line = []; for (let j = 0; j < 4; j++) line.push(dir === 'l' || dir === 'r' ? b[i * 4 + j] : b[j * 4 + i]); if (dir === 'r' || dir === 'd') line.reverse(); line = slide(line); if (dir === 'r' || dir === 'd') line.reverse(); for (let j = 0; j < 4; j++) { if (dir === 'l' || dir === 'r') b[i * 4 + j] = line[j]; else b[j * 4 + i] = line[j]; } }
+      if (b.join(',') !== old) { add(); setBest('2048', sc); draw(); if (!b.includes(0)) { let ok = false; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const v = b[r * 4 + c]; if ((c < 3 && v === b[r * 4 + c + 1]) || (r < 3 && v === b[(r + 1) * 4 + c])) ok = true; } if (!ok) say(`游戏结束！得分 ${sc}`); } }
     };
-    let sx = 0, sy = 0;
-    bd.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
-    bd.addEventListener('pointerup', e => {
-      const dx = e.clientX - sx, dy = e.clientY - sy;
-      if (Math.hypot(dx, dy) < 22) return;
-      move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
-    });
+    let sx = 0, sy = 0; bd.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+    bd.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 22) return; move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u')); });
     const ok = e => { const m = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[e.key]; if (m) move(m); };
-    document.addEventListener('keydown', ok);
-    draw();
-    return () => document.removeEventListener('keydown', ok);
+    document.addEventListener('keydown', ok); draw(); return () => document.removeEventListener('keydown', ok);
   }
-
-  /* -------------------- 小游戏 2：切水果 -------------------- */
   function gFruit(st) {
     const W = 336, H = 430, th = theme();
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="gfs">分数 0</span><span class="arc-pill gs" id="gfl">♥♥♥</span><span class="arc-pill gs">最佳 ${stats.fruit || 0}</span></div><canvas class="arc-cv gl" id="gfc" width="${W}" height="${H}"></canvas><div class="hint">滑动切开水果，小心别碰到 💣</div>`;
-    const cv = st.querySelector('#gfc'), cx = cv.getContext('2d');
-    const emojis = ['🍓', '🍑', '🍊', '🍋', '🥝', '🍇', '🍉', '🍒'];
+    const cv = st.querySelector('#gfc'), cx = cv.getContext('2d'), emojis = ['🍓','🍑','🍊','🍋','🥝','🍇','🍉','🍒'];
     let items = [], parts = [], trail = [], sc = 0, lives = 3, over = false, raf = 0, spT = 0, slicing = false;
-    const spawn = () => {
-      const n = Math.random() < .32 ? 2 : 1;
-      for (let i = 0; i < n; i++) {
-        const bomb = Math.random() < .16;
-        items.push({
-          x: 42 + Math.random() * (W - 84), y: H + 26,
-          vx: (Math.random() - .5) * 3.4, vy: -(9.4 + Math.random() * 2.5),
-          r: 23, bomb, em: bomb ? '💣' : emojis[Math.floor(Math.random() * emojis.length)],
-          rot: 0, vr: (Math.random() - .5) * .12, sliced: false
-        });
-      }
-    };
-    const pos = e => {
-      const r = cv.getBoundingClientRect();
-      return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
-    };
-    const cut = (x, y) => {
-      if (over) return;
-      items.forEach(it => {
-        if (!it.sliced && Math.hypot(it.x - x, it.y - y) < it.r + 12) {
-          it.sliced = true;
-          if (it.bomb) {
-            lives = 0; over = true; setBest('fruit', sc);
-            for (let k = 0; k < 20; k++) parts.push({ x: it.x, y: it.y, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, c: '#3a2228', life: 36 });
-            say(`炸到啦！最终 ${sc} 分`);
-          } else {
-            sc += 10; setBest('fruit', sc);
-            st.querySelector('#gfs').textContent = `分数 ${sc}`;
-            for (let k = 0; k < 10; k++) parts.push({ x: it.x, y: it.y, vx: (Math.random() - .5) * 6, vy: (Math.random() - .5) * 6, c: th.dk, life: 28 });
-          }
-        }
-      });
-    };
+    const spawn = () => { const n = Math.random() < .32 ? 2 : 1; for (let i = 0; i < n; i++) { const bomb = Math.random() < .16; items.push({ x: 42 + Math.random() * (W - 84), y: H + 26, vx: (Math.random() - .5) * 3.4, vy: -(9.4 + Math.random() * 2.5), r: 23, bomb, em: bomb ? '💣' : emojis[Math.floor(Math.random() * emojis.length)], rot: 0, vr: (Math.random() - .5) * .12, sliced: false }); } };
+    const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) }; };
+    const cut = (x, y) => { if (over) return; items.forEach(it => { if (!it.sliced && Math.hypot(it.x - x, it.y - y) < it.r + 12) { it.sliced = true; if (it.bomb) { lives = 0; over = true; setBest('fruit', sc); for (let k = 0; k < 20; k++) parts.push({ x: it.x, y: it.y, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, c: '#3a2228', life: 36 }); say(`炸到啦！最终 ${sc} 分`); } else { sc += 10; setBest('fruit', sc); st.querySelector('#gfs').textContent = `分数 ${sc}`; for (let k = 0; k < 10; k++) parts.push({ x: it.x, y: it.y, vx: (Math.random() - .5) * 6, vy: (Math.random() - .5) * 6, c: th.dk, life: 28 }); } } }); };
     cv.addEventListener('pointerdown', e => { slicing = true; const p = pos(e); trail = [p]; cut(p.x, p.y); });
     cv.addEventListener('pointermove', e => { if (!slicing) return; const p = pos(e); trail.push(p); if (trail.length > 12) trail.shift(); cut(p.x, p.y); });
-    cv.addEventListener('pointerup', () => { slicing = false; trail = []; });
-    cv.addEventListener('pointercancel', () => { slicing = false; trail = []; });
+    cv.addEventListener('pointerup', () => { slicing = false; trail = []; }); cv.addEventListener('pointercancel', () => { slicing = false; trail = []; });
     const loop = () => {
-      cx.clearRect(0, 0, W, H);
-      cx.fillStyle = `rgba(${th.uiRgb},.42)`; cx.fillRect(0, 0, W, H);
+      cx.clearRect(0, 0, W, H); cx.fillStyle = `rgba(${th.uiRgb},.42)`; cx.fillRect(0, 0, W, H);
       spT++; if (!over && spT % 58 === 0) spawn();
-      items.forEach(it => {
-        it.vy += .22; it.x += it.vx; it.y += it.vy; it.rot += it.vr;
-        if (!it.sliced) {
-          cx.save(); cx.translate(it.x, it.y); cx.rotate(it.rot);
-          cx.font = '34px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-          cx.fillText(it.em, 0, 0); cx.restore();
-          if (it.y > H + 42 && !it.bomb && !over) {
-            it.sliced = true; lives = Math.max(0, lives - 1);
-            st.querySelector('#gfl').textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives);
-            if (lives === 0) { over = true; setBest('fruit', sc); say(`掉完啦！得分 ${sc}`); }
-          }
-        }
-      });
+      items.forEach(it => { it.vy += .22; it.x += it.vx; it.y += it.vy; it.rot += it.vr; if (!it.sliced) { cx.save(); cx.translate(it.x, it.y); cx.rotate(it.rot); cx.font = '34px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(it.em, 0, 0); cx.restore(); if (it.y > H + 42 && !it.bomb && !over) { it.sliced = true; lives = Math.max(0, lives - 1); st.querySelector('#gfl').textContent = '♥'.repeat(lives) + '♡'.repeat(3 - lives); if (lives === 0) { over = true; setBest('fruit', sc); say(`掉完啦！得分 ${sc}`); } } } });
       items = items.filter(it => !it.sliced || it.y < H + 60);
       parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .18; p.life--; cx.globalAlpha = Math.max(0, p.life / 32); cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, 4, 0, Math.PI * 2); cx.fill(); });
       cx.globalAlpha = 1; parts = parts.filter(p => p.life > 0);
-      if (trail.length > 1) {
-        cx.strokeStyle = th.dk; cx.lineWidth = 4; cx.lineCap = 'round'; cx.beginPath();
-        trail.forEach((p, i) => i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.stroke();
-      }
-      if (over) {
-        cx.fillStyle = 'rgba(0,0,0,.32)'; cx.fillRect(0, 0, W, H);
-        cx.fillStyle = '#fff'; cx.font = 'bold 20px sans-serif'; cx.textAlign = 'center';
-        cx.fillText(`得分 ${sc}`, W / 2, H / 2 - 8);
-        cx.font = '12px sans-serif'; cx.fillText('点右上「重开」再来一局', W / 2, H / 2 + 18);
-      }
+      if (trail.length > 1) { cx.strokeStyle = th.dk; cx.lineWidth = 4; cx.lineCap = 'round'; cx.beginPath(); trail.forEach((p, i) => i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.stroke(); }
+      if (over) { cx.fillStyle = 'rgba(0,0,0,.32)'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#fff'; cx.font = 'bold 20px sans-serif'; cx.textAlign = 'center'; cx.fillText(`得分 ${sc}`, W / 2, H / 2 - 8); cx.font = '12px sans-serif'; cx.fillText('点右上「重开」再来一局', W / 2, H / 2 + 18); }
       raf = requestAnimationFrame(loop);
     };
-    spawn(); raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    spawn(); raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }
-
-  /* -------------------- 小游戏 3：连连看 -------------------- */
   function gLink(st) {
-    const COLS = 6, ROWS = 6, syms = ['🌸', '🍓', '☁️', '🌙', '🎀', '🍵', '⭐', '🧸', '🍰'];
+    const COLS = 6, ROWS = 6, syms = ['🌸','🍓','☁️','🌙','🎀','🍵','⭐','🧸','🍰'], th = theme();
     let g = [], sel = null, sec = 0, tm = null, busy = false;
-    const th = theme();
-    const init = () => {
-      const pool = [];
-      for (let i = 0; i < (COLS * ROWS) / 2; i++) { const s = syms[i % syms.length]; pool.push(s, s); }
-      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-      g = Array.from({ length: ROWS + 2 }, () => Array(COLS + 2).fill(''));
-      let k = 0; for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) g[r][c] = pool[k++];
-    };
-    init();
+    const pool = []; for (let i = 0; i < 18; i++) { const s = syms[i % syms.length]; pool.push(s, s); }
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    g = Array.from({ length: ROWS + 2 }, () => Array(COLS + 2).fill(''));
+    let k = 0; for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) g[r][c] = pool[k++];
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="glt">0 秒</span><button class="btn sm" id="glh">提示</button><button class="btn sm" id="gls">重排</button></div><div class="glnk-wrap gl"><div class="glnk-bd" id="glbd"></div><svg class="glnk-svg" id="glsv" viewBox="0 0 8 8" preserveAspectRatio="none"></svg></div>`;
     const bd = st.querySelector('#glbd'), sv = st.querySelector('#glsv');
     const findPath = (r1, c1, r2, c2) => {
-      if (r1 === r2 && c1 === c2) return null;
-      if (!g[r1][c1] || g[r1][c1] !== g[r2][c2]) return null;
-      const dr = [-1, 1, 0, 0], dc = [0, 0, -1, 1];
-      const vis = new Map(), q = [];
+      if ((r1 === r2 && c1 === c2) || !g[r1][c1] || g[r1][c1] !== g[r2][c2]) return null;
+      const dr = [-1,1,0,0], dc = [0,0,-1,1], vis = new Map(), q = [];
       for (let d = 0; d < 4; d++) q.push({ r: r1, c: c1, d, t: 0, p: [[r1, c1]] });
       while (q.length) {
-        const cur = q.shift();
-        if (cur.t > 2) continue;
+        const cur = q.shift(); if (cur.t > 2) continue;
         const nr = cur.r + dr[cur.d], nc = cur.c + dc[cur.d];
         if (nr < 0 || nr > ROWS + 1 || nc < 0 || nc > COLS + 1) continue;
         if (nr === r2 && nc === c2) return [...cur.p, [nr, nc]];
         if (g[nr][nc]) continue;
-        for (let nd = 0; nd < 4; nd++) {
-          const nt = cur.t + (nd === cur.d ? 0 : 1);
-          if (nt > 2) continue;
-          const k = `${nr},${nc},${nd}`;
-          if ((vis.get(k) ?? 9) <= nt) continue;
-          vis.set(k, nt);
-          q.push({ r: nr, c: nc, d: nd, t: nt, p: [...cur.p, [nr, nc]] });
-        }
+        for (let nd = 0; nd < 4; nd++) { const nt = cur.t + (nd === cur.d ? 0 : 1); if (nt > 2) continue; const key = `${nr},${nc},${nd}`; if ((vis.get(key) ?? 9) <= nt) continue; vis.set(key, nt); q.push({ r: nr, c: nc, d: nd, t: nt, p: [...cur.p, [nr, nc]] }); }
       }
       return null;
     };
-    const showLine = pts => {
-      const toX = c => c + .5, toY = r => r + .5;
-      sv.innerHTML = `<polyline points="${pts.map(([r, c]) => `${toX(c)},${toY(r)}`).join(' ')}" fill="none" stroke="${th.dk}" stroke-width=".12" stroke-linecap="round" stroke-linejoin="round"/>`;
-      setTimeout(() => { sv.innerHTML = ''; }, 240);
-    };
+    const showLine = pts => { sv.innerHTML = `<polyline points="${pts.map(([r, c]) => `${c + .5},${r + .5}`).join(' ')}" fill="none" stroke="${th.dk}" stroke-width=".12" stroke-linecap="round" stroke-linejoin="round"/>`; setTimeout(() => { sv.innerHTML = ''; }, 240); };
     const draw = () => {
-      let h = '';
-      for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) {
-        const v = g[r][c];
-        const isS = sel && sel[0] === r && sel[1] === c;
-        h += `<div class="glnk-t ${v ? '' : 'empty'} ${isS ? 'sel' : ''}" data-r="${r}" data-c="${c}">${v}</div>`;
-      }
+      let h = ''; for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) { const v = g[r][c]; h += `<div class="glnk-t ${v ? '' : 'empty'} ${sel && sel[0] === r && sel[1] === c ? 'sel' : ''}" data-r="${r}" data-c="${c}">${v}</div>`; }
       bd.innerHTML = h;
       bd.querySelectorAll('.glnk-t:not(.empty)').forEach(t => t.onclick = () => {
-        if (busy) return;
-        const r = +t.dataset.r, c = +t.dataset.c;
+        if (busy) return; const r = +t.dataset.r, c = +t.dataset.c;
         if (!sel) { sel = [r, c]; return draw(); }
         if (sel[0] === r && sel[1] === c) { sel = null; return draw(); }
         const pt = findPath(sel[0], sel[1], r, c);
-        if (pt) {
-          busy = true; const [r1, c1] = sel; sel = null; showLine(pt);
-          setTimeout(() => {
-            g[r1][c1] = ''; g[r][c] = ''; busy = false; draw();
-            if (g.every(row => row.every(v => !v))) { clearInterval(tm); setBest('link', sec, true); say(`通关啦！用时 ${sec} 秒`); }
-          }, 220);
-        } else { sel = [r, c]; draw(); }
+        if (pt) { busy = true; const [r1, c1] = sel; sel = null; showLine(pt); setTimeout(() => { g[r1][c1] = ''; g[r][c] = ''; busy = false; draw(); if (g.every(row => row.every(v => !v))) { clearInterval(tm); setBest('link', sec, true); say(`通关啦！用时 ${sec} 秒`); } }, 220); }
+        else { sel = [r, c]; draw(); }
       });
     };
-    st.querySelector('#glh').onclick = () => {
-      for (let r1 = 1; r1 <= ROWS; r1++) for (let c1 = 1; c1 <= COLS; c1++) {
-        if (!g[r1][c1]) continue;
-        for (let r2 = r1; r2 <= ROWS; r2++) for (let c2 = (r2 === r1 ? c1 + 1 : 1); c2 <= COLS; c2++) {
-          if (findPath(r1, c1, r2, c2)) { showLine(findPath(r1, c1, r2, c2)); sel = [r1, c1]; return draw(); }
-        }
-      }
-      say('没路啦，点「重排」吧');
-    };
-    st.querySelector('#gls').onclick = () => {
-      const rem = [];
-      for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) if (g[r][c]) rem.push(g[r][c]);
-      for (let i = rem.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rem[i], rem[j]] = [rem[j], rem[i]]; }
-      let k = 0; for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) if (g[r][c]) g[r][c] = rem[k++];
-      sel = null; draw();
-    };
+    st.querySelector('#glh').onclick = () => { for (let r1 = 1; r1 <= ROWS; r1++) for (let c1 = 1; c1 <= COLS; c1++) { if (!g[r1][c1]) continue; for (let r2 = r1; r2 <= ROWS; r2++) for (let c2 = (r2 === r1 ? c1 + 1 : 1); c2 <= COLS; c2++) { const p = findPath(r1, c1, r2, c2); if (p) { showLine(p); sel = [r1, c1]; return draw(); } } } say('没路啦，点「重排」吧'); };
+    st.querySelector('#gls').onclick = () => { const rem = []; for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) if (g[r][c]) rem.push(g[r][c]); for (let i = rem.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rem[i], rem[j]] = [rem[j], rem[i]]; } let i = 0; for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) if (g[r][c]) g[r][c] = rem[i++]; sel = null; draw(); };
     tm = setInterval(() => { sec++; const e = st.querySelector('#glt'); if (e) e.textContent = `${sec} 秒`; }, 1000);
-    draw();
-    return () => clearInterval(tm);
+    draw(); return () => clearInterval(tm);
   }
-
-  /* -------------------- 小游戏 4：俄罗斯方块 -------------------- */
   function gTetris(st) {
     const CW = 10, CH = 18, S = 20, th = theme();
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="gts">分数 0</span><span class="arc-pill gs">最佳 ${stats.tetris || 0}</span><canvas id="gtn" width="60" height="48" class="gs" style="border-radius:10px;"></canvas></div><canvas class="arc-cv gl" id="gtc" width="${CW * S}" height="${CH * S}"></canvas><div class="arc-pad"><button class="btn" data-td="l">◀</button><button class="btn dk" data-td="rot">↻</button><button class="btn" data-td="r">▶</button><button class="btn" data-td="d">▼</button><button class="btn dk" data-td="drop" style="grid-column:span 2;width:102px;">直落</button></div>`;
@@ -806,490 +627,185 @@
     let cur = mk(), nxt = mk();
     const ok = (m, x, y) => m.every((r, dy) => r.every((v, dx) => !v || (x + dx >= 0 && x + dx < CW && y + dy < CH && (y + dy < 0 || !bd[y + dy][x + dx]))));
     const draw = () => {
-      cx.clearRect(0, 0, CW * S, CH * S);
-      cx.fillStyle = `rgba(${th.uiRgb},.44)`; cx.fillRect(0, 0, CW * S, CH * S);
-      for (let r = 0; r < CH; r++) for (let c = 0; c < CW; c++) {
-        if (bd[r][c]) { cx.fillStyle = th.dk; cx.globalAlpha = .82; cx.fillRect(c * S + 1, r * S + 1, S - 2, S - 2); }
-      }
-      cx.globalAlpha = 1;
-      let gy = cur.y; while (ok(cur.m, cur.x, gy + 1)) gy++;
-      cx.fillStyle = th.dk; cx.globalAlpha = .16;
-      cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) cx.fillRect((cur.x + dx) * S + 1, (gy + dy) * S + 1, S - 2, S - 2); }));
-      cx.globalAlpha = 1;
-      cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) { cx.fillStyle = th.dk; cx.fillRect((cur.x + dx) * S + 1, (cur.y + dy) * S + 1, S - 2, S - 2); } }));
-      nx.clearRect(0, 0, 60, 48); nx.fillStyle = th.dk;
-      const ox = (60 - nxt.m[0].length * 11) / 2, oy = (48 - nxt.m.length * 11) / 2;
-      nxt.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) nx.fillRect(ox + dx * 11, oy + dy * 11, 10, 10); }));
+      cx.clearRect(0, 0, CW * S, CH * S); cx.fillStyle = `rgba(${th.uiRgb},.44)`; cx.fillRect(0, 0, CW * S, CH * S);
+      for (let r = 0; r < CH; r++) for (let c = 0; c < CW; c++) if (bd[r][c]) { cx.fillStyle = th.dk; cx.globalAlpha = .82; cx.fillRect(c * S + 1, r * S + 1, S - 2, S - 2); }
+      cx.globalAlpha = 1; let gy = cur.y; while (ok(cur.m, cur.x, gy + 1)) gy++;
+      cx.fillStyle = th.dk; cx.globalAlpha = .16; cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) cx.fillRect((cur.x + dx) * S + 1, (gy + dy) * S + 1, S - 2, S - 2); }));
+      cx.globalAlpha = 1; cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) { cx.fillStyle = th.dk; cx.fillRect((cur.x + dx) * S + 1, (cur.y + dy) * S + 1, S - 2, S - 2); } }));
+      nx.clearRect(0, 0, 60, 48); nx.fillStyle = th.dk; const ox = (60 - nxt.m[0].length * 11) / 2, oy = (48 - nxt.m.length * 11) / 2; nxt.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) nx.fillRect(ox + dx * 11, oy + dy * 11, 10, 10); }));
     };
     const lock = () => {
       cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v && cur.y + dy >= 0) bd[cur.y + dy][cur.x + dx] = 1; }));
-      let cl = 0;
-      for (let r = CH - 1; r >= 0; r--) if (bd[r].every(Boolean)) { bd.splice(r, 1); bd.unshift(Array(CW).fill(0)); cl++; r++; }
-      if (cl) { sc += [0, 100, 300, 500, 800][cl]; setBest('tetris', sc); st.querySelector('#gts').textContent = `分数 ${sc}`; }
-      cur = nxt; nxt = mk();
-      if (!ok(cur.m, cur.x, cur.y)) { over = true; setBest('tetris', sc); say(`游戏结束！得分 ${sc}`); }
+      let cl = 0; for (let r = CH - 1; r >= 0; r--) if (bd[r].every(Boolean)) { bd.splice(r, 1); bd.unshift(Array(CW).fill(0)); cl++; r++; }
+      if (cl) { sc += [0,100,300,500,800][cl]; setBest('tetris', sc); st.querySelector('#gts').textContent = `分数 ${sc}`; }
+      cur = nxt; nxt = mk(); if (!ok(cur.m, cur.x, cur.y)) { over = true; setBest('tetris', sc); say(`游戏结束！得分 ${sc}`); }
     };
-    const act = d => {
-      if (over) return;
-      if (d === 'l' && ok(cur.m, cur.x - 1, cur.y)) cur.x--;
-      else if (d === 'r' && ok(cur.m, cur.x + 1, cur.y)) cur.x++;
-      else if (d === 'd') { if (ok(cur.m, cur.x, cur.y + 1)) cur.y++; else lock(); }
-      else if (d === 'drop') { while (ok(cur.m, cur.x, cur.y + 1)) cur.y++; lock(); }
-      else if (d === 'rot') {
-        const rm = cur.m[0].map((_, i) => cur.m.map(r => r[i]).reverse());
-        if (ok(rm, cur.x, cur.y)) cur.m = rm;
-        else if (ok(rm, cur.x - 1, cur.y)) { cur.x--; cur.m = rm; }
-        else if (ok(rm, cur.x + 1, cur.y)) { cur.x++; cur.m = rm; }
-      }
-      draw();
-    };
+    const act = d => { if (over) return; if (d === 'l' && ok(cur.m, cur.x - 1, cur.y)) cur.x--; else if (d === 'r' && ok(cur.m, cur.x + 1, cur.y)) cur.x++; else if (d === 'd') { if (ok(cur.m, cur.x, cur.y + 1)) cur.y++; else lock(); } else if (d === 'drop') { while (ok(cur.m, cur.x, cur.y + 1)) cur.y++; lock(); } else if (d === 'rot') { const rm = cur.m[0].map((_, i) => cur.m.map(r => r[i]).reverse()); if (ok(rm, cur.x, cur.y)) cur.m = rm; else if (ok(rm, cur.x - 1, cur.y)) { cur.x--; cur.m = rm; } else if (ok(rm, cur.x + 1, cur.y)) { cur.x++; cur.m = rm; } } draw(); };
     st.querySelectorAll('[data-td]').forEach(b => b.onclick = () => act(b.dataset.td));
     const kd = e => { const m = { ArrowLeft: 'l', ArrowRight: 'r', ArrowDown: 'd', ArrowUp: 'rot', ' ': 'drop' }[e.key]; if (m) { e.preventDefault(); act(m); } };
-    document.addEventListener('keydown', kd);
-    const tm = setInterval(() => { if (!over) act('d'); }, 620);
-    draw();
-    return () => { clearInterval(tm); document.removeEventListener('keydown', kd); };
+    document.addEventListener('keydown', kd); const tm = setInterval(() => { if (!over) act('d'); }, 620);
+    draw(); return () => { clearInterval(tm); document.removeEventListener('keydown', kd); };
   }
-
-  /* -------------------- 小游戏 5：合成大西瓜 -------------------- */
   function gMelon(st) {
     const W = 316, H = 400, th = theme();
-    const T = [
-      { r: 12, c: '#c87cff', e: '🍇' }, { r: 16, c: '#ff5d78', e: '🍒' }, { r: 21, c: '#ffa147', e: '🍊' },
-      { r: 25, c: '#ffe066', e: '🍋' }, { r: 30, c: '#7ed957', e: '🥝' }, { r: 36, c: '#ff6e6e', e: '🍅' },
-      { r: 42, c: '#ffb3c6', e: '🍑' }, { r: 49, c: '#ffd166', e: '🍍' }, { r: 56, c: '#9be7a4', e: '🍈' },
-      { r: 64, c: '#4cb963', e: '🍉' }
-    ];
+    const T = [{r:12,c:'#c87cff',e:'🍇'},{r:16,c:'#ff5d78',e:'🍒'},{r:21,c:'#ffa147',e:'🍊'},{r:25,c:'#ffe066',e:'🍋'},{r:30,c:'#7ed957',e:'🥝'},{r:36,c:'#ff6e6e',e:'🍅'},{r:42,c:'#ffb3c6',e:'🍑'},{r:49,c:'#ffd166',e:'🍍'},{r:56,c:'#9be7a4',e:'🍈'},{r:64,c:'#4cb963',e:'🍉'}];
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="gms">分数 0</span><span class="arc-pill gs" id="gmn">下一个 ${T[0].e}</span><span class="arc-pill gs">最佳 ${stats.melon || 0}</span></div><canvas class="arc-cv gl" id="gmc" width="${W}" height="${H}"></canvas><div class="hint">点玻璃罐任意位置投放，撞出大西瓜！</div>`;
     const cv = st.querySelector('#gmc'), cx = cv.getContext('2d');
-    let balls = [], parts = [], sc = 0, curT = 0, nxtT = 1, cd = 0, dropX = W / 2, over = false, raf = 0;
-    const LINE = 66;
+    let balls = [], parts = [], sc = 0, curT = 0, nxtT = 1, cd = 0, dropX = W / 2, over = false, raf = 0; const LINE = 66;
     const pos = e => { const r = cv.getBoundingClientRect(); return Math.max(24, Math.min(W - 24, (e.clientX - r.left) * (W / r.width))); };
     cv.addEventListener('pointermove', e => { dropX = pos(e); });
-    cv.addEventListener('pointerdown', e => {
-      if (over || cd > 0) return;
-      dropX = pos(e);
-      const t = T[curT];
-      const bx = Math.max(t.r + 4, Math.min(W - t.r - 4, dropX));
-      balls.push({ x: bx, y: 36, vx: 0, vy: 0, t: curT, r: t.r, age: 0, m: false });
-      curT = nxtT; nxtT = Math.floor(Math.random() * 4);
-      st.querySelector('#gmn').textContent = `下一个 ${T[curT].e}`;
-      cd = 26;
-    });
+    cv.addEventListener('pointerdown', e => { if (over || cd > 0) return; dropX = pos(e); const t = T[curT]; balls.push({ x: Math.max(t.r + 4, Math.min(W - t.r - 4, dropX)), y: 36, vx: 0, vy: 0, t: curT, r: t.r, age: 0, m: false }); curT = nxtT; nxtT = Math.floor(Math.random() * 4); st.querySelector('#gmn').textContent = `下一个 ${T[curT].e}`; cd = 26; });
     const loop = () => {
       if (cd > 0) cd--;
       if (!over) {
         for (let step = 0; step < 3; step++) {
-          balls.forEach(b => {
-            b.vy += .16; b.vx *= .994; b.vy *= .996;
-            b.x += b.vx; b.y += b.vy;
-            if (b.x - b.r < 4) { b.x = b.r + 4; b.vx = Math.abs(b.vx) * .45; }
-            if (b.x + b.r > W - 4) { b.x = W - b.r - 4; b.vx = -Math.abs(b.vx) * .45; }
-            if (b.y + b.r > H - 4) { b.y = H - b.r - 4; b.vy = -Math.abs(b.vy) * .28; b.vx *= .86; }
-          });
-          for (let i = 0; i < balls.length; i++) {
-            for (let j = i + 1; j < balls.length; j++) {
-              const a = balls[i], b = balls[j];
-              if (a.m || b.m) continue;
-              const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), minD = a.r + b.r;
-              if (dist < minD) {
-                if (a.t === b.t && a.t < T.length - 1) {
-                  a.m = true; b.m = true;
-                  const nt = a.t + 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-                  balls.push({ x: mx, y: my, vx: (a.vx + b.vx) * .3, vy: -1.4, t: nt, r: T[nt].r, age: 0, m: false });
-                  sc += (nt + 1) * 10; setBest('melon', sc);
-                  st.querySelector('#gms').textContent = `分数 ${sc}`;
-                  for (let k = 0; k < 10; k++) parts.push({ x: mx, y: my, vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, c: T[nt].c, life: 24 });
-                  if (nt === T.length - 1) say('合成大西瓜啦！！🎉');
-                } else {
-                  const nx = dist ? dx / dist : 1, ny = dist ? dy / dist : 0, ov = (minD - dist) * .5;
-                  a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
-                  const dvx = b.vx - a.vx, dvy = b.vy - a.vy, vn = dvx * nx + dvy * ny;
-                  if (vn < 0) { const imp = -1.2 * vn * .5; a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny; }
-                }
-              }
+          balls.forEach(b => { b.vy += .16; b.vx *= .994; b.vy *= .996; b.x += b.vx; b.y += b.vy; if (b.x - b.r < 4) { b.x = b.r + 4; b.vx = Math.abs(b.vx) * .45; } if (b.x + b.r > W - 4) { b.x = W - b.r - 4; b.vx = -Math.abs(b.vx) * .45; } if (b.y + b.r > H - 4) { b.y = H - b.r - 4; b.vy = -Math.abs(b.vy) * .28; b.vx *= .86; } });
+          for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+            const a = balls[i], b = balls[j]; if (a.m || b.m) continue;
+            const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), minD = a.r + b.r;
+            if (dist < minD) {
+              if (a.t === b.t && a.t < T.length - 1) { a.m = true; b.m = true; const nt = a.t + 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; balls.push({ x: mx, y: my, vx: (a.vx + b.vx) * .3, vy: -1.4, t: nt, r: T[nt].r, age: 0, m: false }); sc += (nt + 1) * 10; setBest('melon', sc); st.querySelector('#gms').textContent = `分数 ${sc}`; for (let k = 0; k < 10; k++) parts.push({ x: mx, y: my, vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, c: T[nt].c, life: 24 }); if (nt === T.length - 1) say('合成大西瓜啦！！🎉'); }
+              else { const nx = dist ? dx / dist : 1, ny = dist ? dy / dist : 0, ov = (minD - dist) * .5; a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov; const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (vn < 0) { const imp = -1.2 * vn * .5; a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny; } }
             }
           }
           balls = balls.filter(b => !b.m);
         }
         balls.forEach(b => { b.age++; if (b.age > 95 && b.y - b.r < LINE) { over = true; setBest('melon', sc); say(`满出来啦！得分 ${sc}`); } });
       }
-      cx.clearRect(0, 0, W, H);
-      cx.fillStyle = `rgba(${th.uiRgb},.44)`; cx.fillRect(0, 0, W, H);
+      cx.clearRect(0, 0, W, H); cx.fillStyle = `rgba(${th.uiRgb},.44)`; cx.fillRect(0, 0, W, H);
       cx.setLineDash([5, 5]); cx.strokeStyle = th.dk; cx.globalAlpha = .25; cx.beginPath(); cx.moveTo(0, LINE); cx.lineTo(W, LINE); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
-      if (!over && cd === 0) {
-        const t = T[curT]; cx.globalAlpha = .72; cx.font = `${Math.round(t.r * 1.45)}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-        cx.fillText(t.e, Math.max(t.r + 4, Math.min(W - t.r - 4, dropX)), 32); cx.globalAlpha = 1;
-      }
-      balls.forEach(b => {
-        const t = T[b.t];
-        cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, Math.PI * 2); cx.fillStyle = t.c; cx.globalAlpha = .24; cx.fill();
-        cx.globalAlpha = .7; cx.lineWidth = 1.5; cx.strokeStyle = t.c; cx.stroke();
-        cx.globalAlpha = 1; cx.font = `${Math.round(b.r * 1.32)}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t.e, b.x, b.y + 1);
-      });
+      if (!over && cd === 0) { const t = T[curT]; cx.globalAlpha = .72; cx.font = `${Math.round(t.r * 1.45)}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t.e, Math.max(t.r + 4, Math.min(W - t.r - 4, dropX)), 32); cx.globalAlpha = 1; }
+      balls.forEach(b => { const t = T[b.t]; cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, Math.PI * 2); cx.fillStyle = t.c; cx.globalAlpha = .24; cx.fill(); cx.globalAlpha = .7; cx.lineWidth = 1.5; cx.strokeStyle = t.c; cx.stroke(); cx.globalAlpha = 1; cx.font = `${Math.round(b.r * 1.32)}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t.e, b.x, b.y + 1); });
       parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.life--; cx.globalAlpha = Math.max(0, p.life / 24); cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, 4, 0, Math.PI * 2); cx.fill(); });
-      cx.globalAlpha = 1; parts = parts.filter(p => p.life > 0);
-      raf = requestAnimationFrame(loop);
+      cx.globalAlpha = 1; parts = parts.filter(p => p.life > 0); raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }
-
-  /* -------------------- 小游戏 6：数独 -------------------- */
   function gSudoku(st) {
     let diff = 36, sol = [], bd = [], fix = [], sel = -1, err = 0;
     const shuf = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
     const gen = holes => {
-      const base = (r, c) => (r * 3 + Math.floor(r / 3) + c) % 9;
-      const dig = shuf([1,2,3,4,5,6,7,8,9]);
-      const rB = shuf([0,1,2]), cB = shuf([0,1,2]);
-      const rows = rB.flatMap(b => shuf([0,1,2]).map(i => b * 3 + i));
-      const cols = cB.flatMap(b => shuf([0,1,2]).map(i => b * 3 + i));
-      sol = []; bd = []; fix = [];
-      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) sol.push(dig[base(rows[r], cols[c])]);
-      bd = [...sol];
-      shuf([...Array(81).keys()]).slice(0, holes).forEach(i => bd[i] = 0);
-      fix = bd.map(v => v !== 0); sel = -1; err = 0;
+      const base = (r, c) => (r * 3 + Math.floor(r / 3) + c) % 9, dig = shuf([1,2,3,4,5,6,7,8,9]);
+      const rows = shuf([0,1,2]).flatMap(b => shuf([0,1,2]).map(i => b * 3 + i)), cols = shuf([0,1,2]).flatMap(b => shuf([0,1,2]).map(i => b * 3 + i));
+      sol = []; for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) sol.push(dig[base(rows[r], cols[c])]);
+      bd = [...sol]; shuf([...Array(81).keys()]).slice(0, holes).forEach(i => bd[i] = 0); fix = bd.map(v => v !== 0); sel = -1; err = 0;
     };
     gen(diff);
     st.innerHTML = `<div class="arc-hud"><div class="btns" style="flex:0;"><button class="btn sm dk" data-df="36">简单</button><button class="btn sm" data-df="46">中等</button><button class="btn sm" data-df="54">困难</button></div><span class="arc-pill gs" id="gse">错 0</span></div><div class="gsud-bd" id="gsbd"></div><div class="gsud-pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button class="btn" data-sn="${n}">${n}</button>`).join('')}<button class="btn" data-sn="0">擦</button><button class="btn dk" id="gsh" style="grid-column:span 5;">提示填入一格</button></div>`;
     const draw = () => {
-      st.querySelector('#gse').textContent = `错 ${err}`;
-      const sv = sel >= 0 ? bd[sel] : 0;
-      st.querySelector('#gsbd').innerHTML = bd.map((v, i) => {
-        const r = Math.floor(i / 9), c = i % 9;
-        const cls = ['gsud-c'];
-        if (c === 2 || c === 5) cls.push('b-r');
-        if (r === 2 || r === 5) cls.push('b-b');
-        if (fix[i]) cls.push('fix');
-        if (i === sel) cls.push('sel');
-        else if (sv && v === sv) cls.push('same');
-        if (v && !fix[i] && v !== sol[i]) cls.push('err');
-        return `<div class="${cls.join(' ')}" data-si="${i}">${v || ''}</div>`;
-      }).join('');
+      st.querySelector('#gse').textContent = `错 ${err}`; const sv = sel >= 0 ? bd[sel] : 0;
+      st.querySelector('#gsbd').innerHTML = bd.map((v, i) => { const r = Math.floor(i / 9), c = i % 9, cls = ['gsud-c']; if (c === 2 || c === 5) cls.push('b-r'); if (r === 2 || r === 5) cls.push('b-b'); if (fix[i]) cls.push('fix'); if (i === sel) cls.push('sel'); else if (sv && v === sv) cls.push('same'); if (v && !fix[i] && v !== sol[i]) cls.push('err'); return `<div class="${cls.join(' ')}" data-si="${i}">${v || ''}</div>`; }).join('');
       st.querySelectorAll('[data-si]').forEach(c => c.onclick = () => { sel = +c.dataset.si; draw(); });
     };
     const checkWin = () => { if (bd.every((v, i) => v === sol[i])) { stats.sudoku = (stats.sudoku || 0) + 1; saveStats(); say('恭喜通关数独！！🎉'); } };
-    st.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => {
-      if (sel < 0 || fix[sel]) return;
-      const n = +b.dataset.sn; bd[sel] = n;
-      if (n && n !== sol[sel]) err++;
-      draw(); checkWin();
-    });
-    st.querySelector('#gsh').onclick = () => {
-      const idx = sel >= 0 && bd[sel] !== sol[sel] && !fix[sel] ? sel : bd.findIndex((v, i) => v !== sol[i]);
-      if (idx < 0) return;
-      bd[idx] = sol[idx]; fix[idx] = true; sel = idx; draw(); checkWin();
-    };
-    st.querySelectorAll('[data-df]').forEach(b => b.onclick = () => {
-      st.querySelectorAll('[data-df]').forEach(x => x.classList.remove('dk'));
-      b.classList.add('dk'); diff = +b.dataset.df; gen(diff); draw();
-    });
+    st.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => { if (sel < 0 || fix[sel]) return; const n = +b.dataset.sn; bd[sel] = n; if (n && n !== sol[sel]) err++; draw(); checkWin(); });
+    st.querySelector('#gsh').onclick = () => { const idx = sel >= 0 && bd[sel] !== sol[sel] && !fix[sel] ? sel : bd.findIndex((v, i) => v !== sol[i]); if (idx < 0) return; bd[idx] = sol[idx]; fix[idx] = true; sel = idx; draw(); checkWin(); };
+    st.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { st.querySelectorAll('[data-df]').forEach(x => x.classList.remove('dk')); b.classList.add('dk'); diff = +b.dataset.df; gen(diff); draw(); });
     draw();
   }
-
-  /* -------------------- 小游戏 7：记忆翻牌 -------------------- */
   function gMem(st) {
-    const syms = ['🌸', '🍓', '☁️', '🌙', '🎀', '🍵', '⭐', '🧸'];
-    const deck = [...syms, ...syms].sort(() => Math.random() - .5);
+    const syms = ['🌸','🍓','☁️','🌙','🎀','🍵','⭐','🧸'], deck = [...syms, ...syms].sort(() => Math.random() - .5);
     let fl = [], ok = new Set(), mv = 0, lock = false;
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="gmvm">步数 0</span><span class="arc-pill gs">最佳 ${stats.mem !== undefined ? stats.mem + '步' : '--'}</span></div><div class="gmem-bd" id="gmemb">${deck.map((s, i) => `<button class="gmem-c" data-i="${i}"><div class="gmem-in"><div class="gmem-f">?</div><div class="gmem-b">${s}</div></div></button>`).join('')}</div>`;
     st.querySelectorAll('.gmem-c').forEach(btn => btn.onclick = () => {
-      const i = +btn.dataset.i;
-      if (lock || ok.has(i) || fl.includes(i)) return;
+      const i = +btn.dataset.i; if (lock || ok.has(i) || fl.includes(i)) return;
       btn.classList.add('flip'); fl.push(i);
-      if (fl.length === 2) {
-        mv++; st.querySelector('#gmvm').textContent = `步数 ${mv}`; lock = true;
-        const [a, b] = fl;
-        if (deck[a] === deck[b]) {
-          ok.add(a); ok.add(b);
-          st.querySelector(`[data-i="${a}"]`).classList.add('ok');
-          st.querySelector(`[data-i="${b}"]`).classList.add('ok');
-          fl = []; lock = false;
-          if (ok.size === deck.length) { setBest('mem', mv, true); say(`全部配对！共 ${mv} 步`); }
-        } else {
-          setTimeout(() => {
-            st.querySelector(`[data-i="${a}"]`).classList.remove('flip');
-            st.querySelector(`[data-i="${b}"]`).classList.remove('flip');
-            fl = []; lock = false;
-          }, 560);
-        }
-      }
+      if (fl.length === 2) { mv++; st.querySelector('#gmvm').textContent = `步数 ${mv}`; lock = true; const [a, b] = fl; if (deck[a] === deck[b]) { ok.add(a); ok.add(b); st.querySelector(`[data-i="${a}"]`).classList.add('ok'); st.querySelector(`[data-i="${b}"]`).classList.add('ok'); fl = []; lock = false; if (ok.size === deck.length) { setBest('mem', mv, true); say(`全部配对！共 ${mv} 步`); } } else setTimeout(() => { st.querySelector(`[data-i="${a}"]`).classList.remove('flip'); st.querySelector(`[data-i="${b}"]`).classList.remove('flip'); fl = []; lock = false; }, 560); }
     });
   }
-
-  /* -------------------- 小游戏 8：蜘蛛纸牌 -------------------- */
   function gSpider(st) {
-    const RNK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const RNK = ['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
     let suits = 1, cols = [], stock = [], done = 0, sel = null, hist = [];
     const snap = () => hist.push(JSON.stringify({ cols, stock, done }));
     const dealAll = () => {
-      const deck = [];
-      for (let s = 0; s < 8; s++) { const su = suits === 2 ? (s % 2) : 0; for (let r = 1; r <= 13; r++) deck.push({ s: su, r, up: false }); }
+      const deck = []; for (let s = 0; s < 8; s++) { const su = suits === 2 ? (s % 2) : 0; for (let r = 1; r <= 13; r++) deck.push({ s: su, r, up: false }); }
       for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-      cols = Array.from({ length: 10 }, () => []);
-      let k = 0;
-      for (let c = 0; c < 10; c++) {
-        const n = c < 4 ? 6 : 5;
-        for (let i = 0; i < n; i++) cols[c].push({ ...deck[k++], up: i === n - 1 });
-      }
+      cols = Array.from({ length: 10 }, () => []); let k = 0;
+      for (let c = 0; c < 10; c++) { const n = c < 4 ? 6 : 5; for (let i = 0; i < n; i++) cols[c].push({ ...deck[k++], up: i === n - 1 }); }
       stock = deck.slice(k); done = 0; sel = null; hist = [];
     };
-    const isRun = (c, idx) => {
-      const col = cols[c];
-      for (let i = idx; i < col.length - 1; i++) {
-        if (!col[i].up || col[i].s !== col[i + 1].s || col[i].r !== col[i + 1].r + 1) return false;
-      }
-      return !!col[idx]?.up;
-    };
-    const checkDone = c => {
-      const col = cols[c]; if (col.length < 13) return;
-      const tail = col.slice(-13);
-      if (tail[0].r === 13 && tail.every((k, i) => k.up && k.s === tail[0].s && k.r === 13 - i)) {
-        col.splice(-13); done++;
-        if (col.length && !col[col.length - 1].up) col[col.length - 1].up = true;
-        say(`完成一组！(${done}/8)`);
-        if (done === 8) { stats.spider = (stats.spider || 0) + 1; saveStats(); say('蜘蛛纸牌大胜利！！🎉'); }
-      }
-    };
-    const moveTo = (fc, fi, tc) => {
-      if (fc === tc) return false;
-      const moving = cols[fc][fi], dst = cols[tc][cols[tc].length - 1];
-      if (dst && dst.r !== moving.r + 1) return false;
-      snap();
-      const pack = cols[fc].splice(fi);
-      cols[tc].push(...pack);
-      if (cols[fc].length && !cols[fc][cols[fc].length - 1].up) cols[fc][cols[fc].length - 1].up = true;
-      checkDone(tc); sel = null; return true;
-    };
+    const isRun = (c, idx) => { const col = cols[c]; for (let i = idx; i < col.length - 1; i++) if (!col[i].up || col[i].s !== col[i + 1].s || col[i].r !== col[i + 1].r + 1) return false; return !!col[idx]?.up; };
+    const checkDone = c => { const col = cols[c]; if (col.length < 13) return; const tail = col.slice(-13); if (tail[0].r === 13 && tail.every((k, i) => k.up && k.s === tail[0].s && k.r === 13 - i)) { col.splice(-13); done++; if (col.length && !col[col.length - 1].up) col[col.length - 1].up = true; say(`完成一组！(${done}/8)`); if (done === 8) { stats.spider = (stats.spider || 0) + 1; saveStats(); say('蜘蛛纸牌大胜利！！🎉'); } } };
+    const moveTo = (fc, fi, tc) => { if (fc === tc) return false; const mv = cols[fc][fi], dst = cols[tc][cols[tc].length - 1]; if (dst && dst.r !== mv.r + 1) return false; snap(); cols[tc].push(...cols[fc].splice(fi)); if (cols[fc].length && !cols[fc][cols[fc].length - 1].up) cols[fc][cols[fc].length - 1].up = true; checkDone(tc); sel = null; return true; };
     dealAll();
     st.innerHTML = `<div class="arc-hud"><div class="btns" style="flex:0;"><button class="btn sm dk" data-ss="1">单花</button><button class="btn sm" data-ss="2">双花</button></div><span class="arc-pill gs" id="gspn">完成 0/8</span><button class="btn sm" id="gspu">撤</button><button class="btn sm" id="gsph">提示</button><button class="btn sm dk" id="gspd">发牌(5)</button></div><div class="gsp-cols" id="gspb"></div><div class="hint">点选中一叠牌 → 再点目标列即可移动</div>`;
     const draw = () => {
-      st.querySelector('#gspn').textContent = `完成 ${done}/8`;
-      st.querySelector('#gspd').textContent = `发牌(${Math.floor(stock.length / 10)})`;
+      st.querySelector('#gspn').textContent = `完成 ${done}/8`; st.querySelector('#gspd').textContent = `发牌(${Math.floor(stock.length / 10)})`;
       const bd = st.querySelector('#gspb');
-      bd.innerHTML = cols.map((col, ci) => {
-        let y = 0;
-        const inner = col.map((k, ki) => {
-          const top = y; y += k.up ? 19 : 7;
-          const isS = sel && sel.c === ci && ki >= sel.i;
-          return `<div class="gsp-k ${k.up ? '' : 'dn'} ${k.s === 1 ? 'red' : ''} ${isS ? 'sel' : ''}" data-c="${ci}" data-i="${ki}" style="top:${top}px;z-index:${ki + 1};">${k.up ? `${k.s === 1 ? '♥' : '♠'}<br/>${RNK[k.r]}` : ''}</div>`;
-        }).join('');
-        return `<div class="gsp-col" data-ec="${ci}" style="height:${Math.max(82, y + 48)}px;">${inner}</div>`;
-      }).join('');
-      bd.querySelectorAll('.gsp-k').forEach(el => el.onclick = e => {
-        e.stopPropagation();
-        const c = +el.dataset.c, i = +el.dataset.i;
-        if (!cols[c][i]?.up) return;
-        if (sel) {
-          if (sel.c === c && sel.i === i) { sel = null; return draw(); }
-          if (moveTo(sel.c, sel.i, c)) return draw();
-        }
-        if (isRun(c, i)) { sel = { c, i }; draw(); }
-        else say('只能整叠移动同花色顺子哦');
-      });
-      bd.querySelectorAll('.gsp-col').forEach(el => el.onclick = () => {
-        if (sel && moveTo(sel.c, sel.i, +el.dataset.ec)) draw();
-      });
+      bd.innerHTML = cols.map((col, ci) => { let y = 0; const inner = col.map((k, ki) => { const top = y; y += k.up ? 19 : 7; return `<div class="gsp-k ${k.up ? '' : 'dn'} ${k.s === 1 ? 'red' : ''} ${sel && sel.c === ci && ki >= sel.i ? 'sel' : ''}" data-c="${ci}" data-i="${ki}" style="top:${top}px;z-index:${ki + 1};">${k.up ? `${k.s === 1 ? '♥' : '♠'}<br/>${RNK[k.r]}` : ''}</div>`; }).join(''); return `<div class="gsp-col" data-ec="${ci}" style="height:${Math.max(82, y + 48)}px;">${inner}</div>`; }).join('');
+      bd.querySelectorAll('.gsp-k').forEach(el => el.onclick = e => { e.stopPropagation(); const c = +el.dataset.c, i = +el.dataset.i; if (!cols[c][i]?.up) return; if (sel) { if (sel.c === c && sel.i === i) { sel = null; return draw(); } if (moveTo(sel.c, sel.i, c)) return draw(); } if (isRun(c, i)) { sel = { c, i }; draw(); } else say('只能整叠移动同花色顺子哦'); });
+      bd.querySelectorAll('.gsp-col').forEach(el => el.onclick = () => { if (sel && moveTo(sel.c, sel.i, +el.dataset.ec)) draw(); });
     };
-    st.querySelector('#gspd').onclick = () => {
-      if (stock.length < 10) return say('牌发完啦');
-      snap(); for (let c = 0; c < 10; c++) { const k = stock.pop(); k.up = true; cols[c].push(k); checkDone(c); }
-      sel = null; draw();
-    };
-    st.querySelector('#gspu').onclick = () => {
-      if (!hist.length) return say('不能再撤了');
-      const s = JSON.parse(hist.pop()); cols = s.cols; stock = s.stock; done = s.done; sel = null; draw();
-    };
-    st.querySelector('#gsph').onclick = () => {
-      for (let c = 0; c < 10; c++) for (let i = 0; i < cols[c].length; i++) {
-        if (!isRun(c, i)) continue;
-        for (let t = 0; t < 10; t++) {
-          if (t === c || !cols[t].length) continue;
-          if (cols[t][cols[t].length - 1].r === cols[c][i].r + 1) { sel = { c, i }; draw(); return say(`提示：第${c + 1}列 → 第${t + 1}列`); }
-        }
-      }
-      say(stock.length >= 10 ? '暂时没找到好步，可以发牌' : '试试腾出一个空列吧');
-    };
-    st.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => {
-      st.querySelectorAll('[data-ss]').forEach(x => x.classList.remove('dk'));
-      b.classList.add('dk'); suits = +b.dataset.ss; dealAll(); draw();
-    });
+    st.querySelector('#gspd').onclick = () => { if (stock.length < 10) return say('牌发完啦'); snap(); for (let c = 0; c < 10; c++) { const k = stock.pop(); k.up = true; cols[c].push(k); checkDone(c); } sel = null; draw(); };
+    st.querySelector('#gspu').onclick = () => { if (!hist.length) return say('不能再撤了'); const s = JSON.parse(hist.pop()); cols = s.cols; stock = s.stock; done = s.done; sel = null; draw(); };
+    st.querySelector('#gsph').onclick = () => { for (let c = 0; c < 10; c++) for (let i = 0; i < cols[c].length; i++) { if (!isRun(c, i)) continue; for (let t = 0; t < 10; t++) if (t !== c && cols[t].length && cols[t][cols[t].length - 1].r === cols[c][i].r + 1) { sel = { c, i }; draw(); return say(`提示：第${c + 1}列 → 第${t + 1}列`); } } say(stock.length >= 10 ? '暂时没找到好步，可以发牌' : '试试腾出一个空列吧'); };
+    st.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { st.querySelectorAll('[data-ss]').forEach(x => x.classList.remove('dk')); b.classList.add('dk'); suits = +b.dataset.ss; dealAll(); draw(); });
     draw();
   }
-
-  /* -------------------- 小游戏 9：五子棋 -------------------- */
   function gGomoku(st) {
     const N = 13, S = 24, W = N * S, th = theme();
     let b = Array.from({ length: N }, () => Array(N).fill(0)), hist = [], over = false, winPts = [];
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="ggos">你执黑先手</span><button class="btn sm" id="ggou">悔棋</button><span class="arc-pill gs">胜 ${stats.gomoku || 0}</span></div><canvas class="arc-cv gl" id="ggoc" width="${W}" height="${W}"></canvas>`;
     const cv = st.querySelector('#ggoc'), cx = cv.getContext('2d');
-    const check = (r, c, p) => {
-      const ds = [[1,0],[0,1],[1,1],[1,-1]];
-      for (const [dr, dc] of ds) {
-        const pts = [[r, c]];
-        for (let k = 1; k < 5; k++) { const nr = r + dr * k, nc = c + dc * k; if (b[nr]?.[nc] === p) pts.push([nr, nc]); else break; }
-        for (let k = 1; k < 5; k++) { const nr = r - dr * k, nc = c - dc * k; if (b[nr]?.[nc] === p) pts.push([nr, nc]); else break; }
-        if (pts.length >= 5) return pts;
-      }
-      return null;
-    };
-    const scorePos = (r, c, p) => {
-      let sum = 0;
-      for (const [dr, dc] of [[1,0],[0,1],[1,1],[1,-1]]) {
-        let cnt = 1, op = 0;
-        for (const s of [1, -1]) for (let k = 1; k < 5; k++) {
-          const v = b[r + dr * k * s]?.[c + dc * k * s];
-          if (v === p) cnt++; else { if (v === 0) op++; break; }
-        }
-        sum += cnt >= 5 ? 1e5 : cnt === 4 ? (op === 2 ? 9e3 : op === 1 ? 1500 : 0) : cnt === 3 ? (op === 2 ? 700 : 120) : cnt === 2 ? op * 25 : 5;
-      }
-      return sum;
-    };
+    const check = (r, c, p) => { for (const [dr, dc] of [[1,0],[0,1],[1,1],[1,-1]]) { const pts = [[r, c]]; for (let k = 1; k < 5; k++) { const nr = r + dr * k, nc = c + dc * k; if (b[nr]?.[nc] === p) pts.push([nr, nc]); else break; } for (let k = 1; k < 5; k++) { const nr = r - dr * k, nc = c - dc * k; if (b[nr]?.[nc] === p) pts.push([nr, nc]); else break; } if (pts.length >= 5) return pts; } return null; };
+    const scorePos = (r, c, p) => { let sum = 0; for (const [dr, dc] of [[1,0],[0,1],[1,1],[1,-1]]) { let cnt = 1, op = 0; for (const s of [1, -1]) for (let k = 1; k < 5; k++) { const v = b[r + dr * k * s]?.[c + dc * k * s]; if (v === p) cnt++; else { if (v === 0) op++; break; } } sum += cnt >= 5 ? 1e5 : cnt === 4 ? (op === 2 ? 9e3 : op === 1 ? 1500 : 0) : cnt === 3 ? (op === 2 ? 700 : 120) : cnt === 2 ? op * 25 : 5; } return sum; };
     const draw = () => {
-      cx.clearRect(0, 0, W, W);
-      cx.fillStyle = `rgba(${th.uiRgb},.58)`; cx.fillRect(0, 0, W, W);
+      cx.clearRect(0, 0, W, W); cx.fillStyle = `rgba(${th.uiRgb},.58)`; cx.fillRect(0, 0, W, W);
       cx.strokeStyle = th.ink; cx.globalAlpha = .25; cx.lineWidth = 1;
-      for (let i = 0; i < N; i++) {
-        cx.beginPath(); cx.moveTo(S / 2 + i * S, S / 2); cx.lineTo(S / 2 + i * S, W - S / 2); cx.stroke();
-        cx.beginPath(); cx.moveTo(S / 2, S / 2 + i * S); cx.lineTo(W - S / 2, S / 2 + i * S); cx.stroke();
-      }
+      for (let i = 0; i < N; i++) { cx.beginPath(); cx.moveTo(S / 2 + i * S, S / 2); cx.lineTo(S / 2 + i * S, W - S / 2); cx.stroke(); cx.beginPath(); cx.moveTo(S / 2, S / 2 + i * S); cx.lineTo(W - S / 2, S / 2 + i * S); cx.stroke(); }
       cx.globalAlpha = 1;
-      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-        if (!b[r][c]) continue;
-        cx.beginPath(); cx.arc(S / 2 + c * S, S / 2 + r * S, S * .4, 0, Math.PI * 2);
-        cx.fillStyle = b[r][c] === 1 ? th.dk : '#fff'; cx.fill();
-        cx.strokeStyle = 'rgba(0,0,0,.22)'; cx.lineWidth = 1; cx.stroke();
-      }
-      if (winPts.length) {
-        cx.strokeStyle = '#ff6b81'; cx.lineWidth = 2.5;
-        winPts.forEach(([r, c]) => { cx.beginPath(); cx.arc(S / 2 + c * S, S / 2 + r * S, S * .45, 0, Math.PI * 2); cx.stroke(); });
-      }
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (b[r][c]) { cx.beginPath(); cx.arc(S / 2 + c * S, S / 2 + r * S, S * .4, 0, Math.PI * 2); cx.fillStyle = b[r][c] === 1 ? th.dk : '#fff'; cx.fill(); cx.strokeStyle = 'rgba(0,0,0,.22)'; cx.lineWidth = 1; cx.stroke(); }
+      if (winPts.length) { cx.strokeStyle = '#ff6b81'; cx.lineWidth = 2.5; winPts.forEach(([r, c]) => { cx.beginPath(); cx.arc(S / 2 + c * S, S / 2 + r * S, S * .45, 0, Math.PI * 2); cx.stroke(); }); }
     };
     cv.onclick = e => {
-      if (over) return;
-      const rt = cv.getBoundingClientRect();
-      const c = Math.floor((e.clientX - rt.left) * (W / rt.width) / S);
-      const r = Math.floor((e.clientY - rt.top) * (W / rt.height) / S);
+      if (over) return; const rt = cv.getBoundingClientRect(), c = Math.floor((e.clientX - rt.left) * (W / rt.width) / S), r = Math.floor((e.clientY - rt.top) * (W / rt.height) / S);
       if (r < 0 || r >= N || c < 0 || c >= N || b[r][c]) return;
-      b[r][c] = 1; hist.push([r, c]);
-      let w = check(r, c, 1);
+      b[r][c] = 1; hist.push([r, c]); let w = check(r, c, 1);
       if (w) { winPts = w; over = true; stats.gomoku = (stats.gomoku || 0) + 1; saveStats(); st.querySelector('#ggos').textContent = '你赢啦！'; draw(); return say('五子连珠，你赢啦！🎉'); }
-      let best = [-1, 6, 6];
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!b[i][j]) {
-        const s = scorePos(i, j, 2) * 1.1 + scorePos(i, j, 1) + Math.random();
-        if (s > best[0]) best = [s, i, j];
-      }
-      const [, ar, ac] = best; b[ar][ac] = 2; hist.push([ar, ac]);
-      w = check(ar, ac, 2);
-      if (w) { winPts = w; over = true; st.querySelector('#ggos').textContent = 'AI 赢啦'; say('差一点点，再来一局！'); }
-      draw();
+      let best = [-1, 6, 6]; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!b[i][j]) { const s = scorePos(i, j, 2) * 1.1 + scorePos(i, j, 1) + Math.random(); if (s > best[0]) best = [s, i, j]; }
+      b[best[1]][best[2]] = 2; hist.push([best[1], best[2]]); w = check(best[1], best[2], 2);
+      if (w) { winPts = w; over = true; st.querySelector('#ggos').textContent = 'AI 赢啦'; say('差一点点，再来一局！'); } draw();
     };
-    st.querySelector('#ggou').onclick = () => {
-      if (hist.length < 2 || over) return;
-      const a = hist.pop(), p = hist.pop(); b[a[0]][a[1]] = 0; b[p[0]][p[1]] = 0; draw();
-    };
+    st.querySelector('#ggou').onclick = () => { if (hist.length < 2 || over) return; const a = hist.pop(), p = hist.pop(); b[a[0]][a[1]] = 0; b[p[0]][p[1]] = 0; draw(); };
     draw();
   }
-
-  /* -------------------- 小游戏 10：贪吃蛇 -------------------- */
   function gSnake(st) {
     const N = 16, S = 18, W = N * S, th = theme();
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="gsns">分数 0</span><span class="arc-pill gs">最佳 ${stats.snake || 0}</span></div><canvas class="arc-cv gl" id="gsnc" width="${W}" height="${W}"></canvas><div class="arc-pad"><div></div><button class="btn" data-sn="u">▲</button><div></div><button class="btn" data-sn="l">◀</button><button class="btn" data-sn="d">▼</button><button class="btn" data-sn="r">▶</button></div>`;
     const cv = st.querySelector('#gsnc'), cx = cv.getContext('2d');
     let sn = [{ x: 8, y: 8 }, { x: 7, y: 8 }], dir = [1, 0], nd = [1, 0], sc = 0, over = false;
     const mkF = () => { let p; do { p = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; } while (sn.some(s => s.x === p.x && s.y === p.y)); return p; };
-    let fd = mkF();
-    const setD = k => { const m = { u: [0,-1], d: [0,1], l: [-1,0], r: [1,0] }[k]; if (m && (m[0] !== -dir[0] || m[1] !== -dir[1])) nd = m; };
+    let fd = mkF(); const setD = k => { const m = { u:[0,-1], d:[0,1], l:[-1,0], r:[1,0] }[k]; if (m && (m[0] !== -dir[0] || m[1] !== -dir[1])) nd = m; };
     st.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => setD(b.dataset.sn));
-    let sx = 0, sy = 0;
-    cv.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+    let sx = 0, sy = 0; cv.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
     cv.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) > 18) setD(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u')); });
     const tm = setInterval(() => {
-      if (over) return;
-      dir = nd;
-      const h = { x: (sn[0].x + dir[0] + N) % N, y: (sn[0].y + dir[1] + N) % N };
+      if (over) return; dir = nd; const h = { x: (sn[0].x + dir[0] + N) % N, y: (sn[0].y + dir[1] + N) % N };
       if (sn.some(s => s.x === h.x && s.y === h.y)) { over = true; setBest('snake', sc); return say(`撞到自己啦！得分 ${sc}`); }
-      sn.unshift(h);
-      if (h.x === fd.x && h.y === fd.y) { sc += 10; setBest('snake', sc); st.querySelector('#gsns').textContent = `分数 ${sc}`; fd = mkF(); }
-      else sn.pop();
-      cx.clearRect(0, 0, W, W);
-      cx.fillStyle = `rgba(${th.uiRgb},.44)`; cx.fillRect(0, 0, W, W);
-      cx.font = '15px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      cx.fillText('🍎', fd.x * S + S / 2, fd.y * S + S / 2);
-      sn.forEach((p, i) => { cx.fillStyle = th.dk; cx.globalAlpha = Math.max(.42, 1 - i * .035); cx.beginPath(); cx.roundRect ? cx.roundRect(p.x * S + 1.5, p.y * S + 1.5, S - 3, S - 3, 5) : cx.rect(p.x * S + 1.5, p.y * S + 1.5, S - 3, S - 3); cx.fill(); });
-      cx.globalAlpha = 1;
+      sn.unshift(h); if (h.x === fd.x && h.y === fd.y) { sc += 10; setBest('snake', sc); st.querySelector('#gsns').textContent = `分数 ${sc}`; fd = mkF(); } else sn.pop();
+      cx.clearRect(0, 0, W, W); cx.fillStyle = `rgba(${th.uiRgb},.44)`; cx.fillRect(0, 0, W, W);
+      cx.font = '15px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('🍎', fd.x * S + S / 2, fd.y * S + S / 2);
+      sn.forEach((p, i) => { cx.fillStyle = th.dk; cx.globalAlpha = Math.max(.42, 1 - i * .035); cx.beginPath(); cx.roundRect ? cx.roundRect(p.x * S + 1.5, p.y * S + 1.5, S - 3, S - 3, 5) : cx.rect(p.x * S + 1.5, p.y * S + 1.5, S - 3, S - 3); cx.fill(); }); cx.globalAlpha = 1;
     }, 175);
     return () => clearInterval(tm);
   }
-
-  /* -------------------- 小游戏 11：消消乐 -------------------- */
   function gMatch3(st) {
-    const N = 7, syms = ['🍓', '🌸', '☁️', '🍋', '💎', '🍵'];
-    const rnd = () => syms[Math.floor(Math.random() * syms.length)];
+    const N = 7, syms = ['🍓','🌸','☁️','🍋','💎','🍵'], rnd = () => syms[Math.floor(Math.random() * syms.length)];
     let g = Array.from({ length: N }, () => Array.from({ length: N }, rnd)), sel = null, sc = 0, mv = 20, busy = false;
-    const findM = () => {
-      const s = new Set();
-      for (let r = 0; r < N; r++) for (let c = 0; c < N - 2; c++) if (g[r][c] && g[r][c] === g[r][c + 1] && g[r][c] === g[r][c + 2]) { let k = c; while (k < N && g[r][k] === g[r][c]) s.add(`${r},${k++}`); }
-      for (let c = 0; c < N; c++) for (let r = 0; r < N - 2; r++) if (g[r][c] && g[r][c] === g[r + 1][c] && g[r][c] === g[r + 2][c]) { let k = r; while (k < N && g[k][c] === g[r][c]) s.add(`${k++},${c}`); }
-      return [...s].map(k => k.split(',').map(Number));
-    };
-    const clearInit = () => { let m = findM(); while (m.length) { m.forEach(([r, c]) => g[r][c] = rnd()); m = findM(); } };
-    clearInit();
+    const findM = () => { const s = new Set(); for (let r = 0; r < N; r++) for (let c = 0; c < N - 2; c++) if (g[r][c] && g[r][c] === g[r][c + 1] && g[r][c] === g[r][c + 2]) { let k = c; while (k < N && g[r][k] === g[r][c]) s.add(`${r},${k++}`); } for (let c = 0; c < N; c++) for (let r = 0; r < N - 2; r++) if (g[r][c] && g[r][c] === g[r + 1][c] && g[r][c] === g[r + 2][c]) { let k = r; while (k < N && g[k][c] === g[r][c]) s.add(`${k++},${c}`); } return [...s].map(k => k.split(',').map(Number)); };
+    let m0 = findM(); while (m0.length) { m0.forEach(([r, c]) => g[r][c] = rnd()); m0 = findM(); }
     st.innerHTML = `<div class="arc-hud"><span class="arc-pill gs" id="gm3s">分数 0</span><span class="arc-pill gs" id="gm3m">步数 20</span><span class="arc-pill gs">最佳 ${stats.match3 || 0}</span></div><div class="gm3-bd gl" id="gm3b"></div><div class="hint">点两个相邻图标交换，三连消除</div>`;
     const draw = () => {
       st.querySelector('#gm3s').textContent = `分数 ${sc}`; st.querySelector('#gm3m').textContent = `步数 ${mv}`;
-      const bd = st.querySelector('#gm3b');
-      bd.innerHTML = g.flatMap((row, r) => row.map((v, c) => `<div class="gm3-t ${sel && sel[0] === r && sel[1] === c ? 'sel' : ''}" data-r="${r}" data-c="${c}">${v}</div>`)).join('');
-      bd.querySelectorAll('.gm3-t').forEach(el => el.onclick = () => {
-        if (busy || mv <= 0) return;
-        const r = +el.dataset.r, c = +el.dataset.c;
-        if (!sel) { sel = [r, c]; return draw(); }
-        const [r1, c1] = sel;
-        if (Math.abs(r - r1) + Math.abs(c - c1) !== 1) { sel = [r, c]; return draw(); }
-        [g[r1][c1], g[r][c]] = [g[r][c], g[r1][c1]];
-        if (!findM().length) { [g[r1][c1], g[r][c]] = [g[r][c], g[r1][c1]]; sel = null; draw(); return say('没有形成三连哦'); }
-        sel = null; mv--; busy = true; cascade();
-      });
+      const bd = st.querySelector('#gm3b'); bd.innerHTML = g.flatMap((row, r) => row.map((v, c) => `<div class="gm3-t ${sel && sel[0] === r && sel[1] === c ? 'sel' : ''}" data-r="${r}" data-c="${c}">${v}</div>`)).join('');
+      bd.querySelectorAll('.gm3-t').forEach(el => el.onclick = () => { if (busy || mv <= 0) return; const r = +el.dataset.r, c = +el.dataset.c; if (!sel) { sel = [r, c]; return draw(); } const [r1, c1] = sel; if (Math.abs(r - r1) + Math.abs(c - c1) !== 1) { sel = [r, c]; return draw(); } [g[r1][c1], g[r][c]] = [g[r][c], g[r1][c1]]; if (!findM().length) { [g[r1][c1], g[r][c]] = [g[r][c], g[r1][c1]]; sel = null; draw(); return say('没有形成三连哦'); } sel = null; mv--; busy = true; cascade(); });
     };
-    const cascade = () => {
-      const m = findM();
-      if (!m.length) { busy = false; draw(); if (mv === 0) say(`结束啦！最终 ${sc} 分`); return; }
-      sc += m.length * 15; setBest('match3', sc);
-      m.forEach(([r, c]) => g[r][c] = '');
-      draw();
-      setTimeout(() => {
-        for (let c = 0; c < N; c++) {
-          let w = N - 1;
-          for (let r = N - 1; r >= 0; r--) if (g[r][c]) g[w--][c] = g[r][c];
-          while (w >= 0) g[w--][c] = rnd();
-        }
-        draw(); setTimeout(cascade, 180);
-      }, 170);
-    };
+    const cascade = () => { const m = findM(); if (!m.length) { busy = false; draw(); if (mv === 0) say(`结束啦！最终 ${sc} 分`); return; } sc += m.length * 15; setBest('match3', sc); m.forEach(([r, c]) => g[r][c] = ''); draw(); setTimeout(() => { for (let c = 0; c < N; c++) { let w = N - 1; for (let r = N - 1; r >= 0; r--) if (g[r][c]) g[w--][c] = g[r][c]; while (w >= 0) g[w--][c] = rnd(); } draw(); setTimeout(cascade, 180); }, 170); };
     draw();
   }
-
-  /* -------------------- 小游戏 12：幸运签筒 -------------------- */
   function gLot(st) {
-    const LOTS = [
-      ['大吉', '今天的风会偏爱认真生活的你。'], ['上签', '背过的单词会在考场上闪闪发光。'],
-      ['中吉', '喝一杯温热的甜饮，好运会悄悄靠过来。'], ['上上', '想见的人，说不定也在偷偷想你。'],
-      ['小吉', '慢一点也没关系，今天只管开心就好。'], ['福签', '小确幸正在路上，记得抬头看一眼晚霞。'],
-      ['吉签', '放下焦虑睡个好觉，明天会有小惊喜。'], ['灵签', '勇敢迈出第一步，答案比想象中温柔。']
-    ];
+    const LOTS = [['大吉','今天的风会偏爱认真生活的你。'],['上签','背过的单词会在考场上闪闪发光。'],['中吉','喝一杯温热的甜饮，好运会悄悄靠过来。'],['上上','想见的人，说不定也在偷偷想你。'],['小吉','慢一点也没关系，今天只管开心就好。'],['福签','小确幸正在路上，记得抬头看一眼晚霞。'],['吉签','放下焦虑睡个好觉，明天会有小惊喜。'],['灵签','勇敢迈出第一步，答案比想象中温柔。']];
     st.innerHTML = `<div class="glot-wrap"><div class="glot-cup" id="glcup"><span style="font-size:32px;">🎋</span><b style="font-size:13px;letter-spacing:.2em;">求签</b></div><div class="hint">轻点签筒，抽一支今天的小祝福</div><div class="glot-res gl hidden" id="glres"></div></div>`;
-    let shaking = false;
-    st.querySelector('#glcup').onclick = e => {
-      if (shaking) return; shaking = true;
-      const cup = e.currentTarget; cup.classList.remove('shake'); void cup.offsetWidth; cup.classList.add('shake');
-      setTimeout(() => {
-        const [rk, tx] = LOTS[Math.floor(Math.random() * LOTS.length)];
-        stats.lot = (stats.lot || 0) + 1; saveStats();
-        const res = st.querySelector('#glres'); res.classList.remove('hidden');
-        res.innerHTML = `<div class="glot-rk">${rk}</div><div style="font-family:var(--sf);font-size:14px;line-height:1.7;">${tx}</div>`;
-        shaking = false;
-      }, 650);
-    };
+    let shaking = false; st.querySelector('#glcup').onclick = e => { if (shaking) return; shaking = true; const cup = e.currentTarget; cup.classList.remove('shake'); void cup.offsetWidth; cup.classList.add('shake'); setTimeout(() => { const [rk, tx] = LOTS[Math.floor(Math.random() * LOTS.length)]; stats.lot = (stats.lot || 0) + 1; saveStats(); const res = st.querySelector('#glres'); res.classList.remove('hidden'); res.innerHTML = `<div class="glot-rk">${rk}</div><div style="font-family:var(--sf);font-size:14px;line-height:1.7;">${tx}</div>`; shaking = false; }, 650); };
   }
 })();
