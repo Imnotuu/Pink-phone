@@ -2,9 +2,10 @@
   'use strict';
   if (window.__PINK_PATCH_LOADED__) return;
   window.__PINK_PATCH_LOADED__ = true;
-  window.__PINK_PATCH_VER__ = 'p1.7';
+  window.__PINK_PATCH_VER__ = 'p1.8';
 
-  const GIF_CANDIDATES = ['splash.gif.GIF', 'splash.gif'];
+  const GIF_PRIMARY = 'splash.gif.GIF';
+  const GIF_BACKUP = 'splash.gif';
   const SPLASH_CFG_KEY = 'pink_splash_cfg_v3';
   const SPLASH_OFF_KEY = 'ps_off';
   const SEC_KEY = 'pink_sec_v1';
@@ -27,7 +28,7 @@
   .ph { height: 100% !important; min-height: 0 !important; }
 }
 
-/* 开屏全屏无缝融合（p1.7：渐层在底部前自然收归纯底色，彻底消除任何接缝） */
+/* 开屏全屏无缝融合（p1.8：原地接管无闪烁 + GIF 直接显示不重下） */
 #pink-splash {
   position: fixed !important;
   top: -80px !important; left: -16px !important; right: -16px !important; bottom: -120px !important;
@@ -70,21 +71,20 @@
 }
 .ps-glow {
   position: absolute; width: min(78vw,340px); height: min(78vw,340px); border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,176,214,.26) 0%, rgba(255,152,200,.08) 46%, transparent 72%);
+  background: radial-gradient(circle, rgba(255,176,214,.24) 0%, rgba(255,152,200,.08) 46%, transparent 72%);
   filter: blur(8px); pointer-events: none; animation: psGlowPulse 2.8s ease-in-out infinite;
 }
-#pink-splash.bg-aurora .ps-glow { background: radial-gradient(circle, rgba(200,180,255,.28) 0%, rgba(255,170,212,.1) 46%, transparent 72%); }
+#pink-splash.bg-aurora .ps-glow { background: radial-gradient(circle, rgba(200,180,255,.26) 0%, rgba(255,170,212,.1) 46%, transparent 72%); }
 #pink-splash.bg-light .ps-glow { background: radial-gradient(circle, rgba(255,198,222,.5) 0%, transparent 70%); }
-@keyframes psGlowPulse { 0%,100%{transform:scale(.92);opacity:.68} 50%{transform:scale(1.1);opacity:1} }
+@keyframes psGlowPulse { 0%,100%{transform:scale(.94);opacity:.72} 50%{transform:scale(1.08);opacity:1} }
 .ps-stars { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.ps-dot { position: absolute; border-radius: 50%; background: rgba(255,236,246,.92); box-shadow: 0 0 8px rgba(255,186,218,.9); animation: psTwinkle 2.2s ease-in-out infinite; }
+.ps-dot { position: absolute; border-radius: 50%; background: rgba(255,236,246,.9); box-shadow: 0 0 8px rgba(255,186,218,.88); animation: psTwinkle 2.2s ease-in-out infinite; }
 #pink-splash.bg-light .ps-dot { background: rgba(214,150,178,.7); box-shadow: none; }
-@keyframes psTwinkle { 0%,100%{opacity:.2;transform:scale(.7)} 50%{opacity:1;transform:scale(1.25)} }
+@keyframes psTwinkle { 0%,100%{opacity:.22;transform:scale(.75)} 50%{opacity:1;transform:scale(1.22)} }
 #pink-splash .ps-gif {
   position: relative; display: block; width: min(86vw,440px); max-height: 54vh; height: auto;
-  object-fit: contain; pointer-events: none; opacity: 0; transition: opacity .28s ease;
+  object-fit: contain; pointer-events: none; opacity: 1;
 }
-#pink-splash .ps-gif.ready { opacity: 1; }
 #pink-splash.bg-star .ps-gif, #pink-splash.bg-aurora .ps-gif, #pink-splash.bg-glass .ps-gif { mix-blend-mode: screen; }
 #pink-splash.bg-light .ps-gif { mix-blend-mode: normal; }
 .ps-ori { position: relative; width: 176px; height: 176px; display: flex; align-items: center; justify-content: center; }
@@ -110,7 +110,7 @@
 .is-ed .pink-game-tile { cursor: grab; touch-action: none; }
 .is-ed .pink-game-tile.dragging { opacity: .28; }
 
-/* 游戏厅独立软件（p1.6 零 emoji 细线美学） */
+/* 游戏厅独立软件（零 emoji 细线美学） */
 #pink-arcade {
   position: absolute; inset: 0; z-index: 60; display: none; flex-direction: column; overflow: hidden;
   background: rgba(var(--ui-rgb), max(.32, calc(var(--ga) - .14)));
@@ -224,7 +224,7 @@
   };
 
   /* =========================================================
-     2. p1.7：开屏动画（无缝融合底部 + 小猫 GIF 永不删图且自动重试）
+     2. p1.8：开屏动画（原地接管 pre-splash，零闪断零重下）
      ========================================================= */
   const DEF_SPLASH = { enabled: true, bg: 'star', duration: 2.8, caption: '粉雾小手机' };
   let spCfg = { ...DEF_SPLASH };
@@ -252,14 +252,14 @@
   }
   function unlockSplashBg() {
     document.getElementById('pink-splash-bglock')?.remove();
+    document.getElementById('pink-pre-bg')?.remove();
     const mt = document.getElementById('meta-tc');
     if (mt && savedTc !== null) { mt.setAttribute('content', savedTc); savedTc = null; }
   }
 
   function closeSplash() {
-    document.getElementById('pink-pre-splash')?.remove();
-    document.getElementById('pink-pre-bg')?.remove();
     clearTimeout(hideTm);
+    document.getElementById('pink-pre-splash')?.remove();
     if (!curOverlay) { unlockSplashBg(); return; }
     const el = curOverlay, sk = curSkip; curOverlay = null; curSkip = null;
     el.classList.add('fade'); if (sk) sk.remove();
@@ -272,76 +272,109 @@
     return w;
   }
 
-  function playSplash() {
+  function bindSplashImage(ov, img, bg, ms, armClose) {
+    let timerArmed = false, triedBackup = false;
+    const onReady = () => {
+      if (curOverlay !== ov || timerArmed) return;
+      timerArmed = true;
+      armClose(ms);
+    };
+    const onFail = () => {
+      if (curOverlay !== ov) return;
+      if (!triedBackup) {
+        triedBackup = true;
+        img.src = GIF_BACKUP;
+      } else {
+        // 两个文件名都没加载出来时才放星星兜底
+        if (!ov.querySelector('.ps-ori')) {
+          const cap = ov.querySelector('.ps-cap');
+          img.style.display = 'none';
+          ov.insertBefore(makeSvgEl(bg === 'light'), cap || null);
+        }
+        onReady();
+      }
+    };
+    img.onload = () => { if (img.naturalWidth > 0) onReady(); else onFail(); };
+    img.onerror = onFail;
+    if (img.complete && img.naturalWidth > 0) onReady();
+    else armClose(Math.max(ms + 2200, 6000));
+  }
+
+  function playSplash(adoptExisting) {
     if (!document.body) return;
-    if (curOverlay) { clearTimeout(hideTm); curOverlay.remove(); curSkip?.remove(); curOverlay = null; curSkip = null; }
     const bg = spCfg.bg || 'star';
+    const ms = Math.max(1800, Math.min(6000, Math.round((+spCfg.duration || 2.8) * 1000)));
     lockSplashBg(bg);
 
-    const ov = document.createElement('div'); ov.id = 'pink-splash'; ov.className = 'bg-' + bg;
-    ov.innerHTML = '<div class="ps-stars">' + STAR_POINTS.map(([x,y,s,d]) => `<i class="ps-dot" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s;"></i>`).join('') + '</div><div class="ps-glow"></div>';
+    let ov = adoptExisting ? document.getElementById('pink-pre-splash') : null;
+    let img = null;
+    const armClose = d => { clearTimeout(hideTm); hideTm = setTimeout(closeSplash, d); };
 
-    // 临时加载占位星星（小猫一加载出来立刻撤掉，绝不会盖住或删除小猫）
-    const waitStar = makeSvgEl(bg === 'light');
-    ov.appendChild(waitStar);
+    if (ov) {
+      // 关键优化：直接原地接管 index.html 已创建的开屏层和小猫图片，绝不删除重建！
+      ov.id = 'pink-splash';
+      ov.removeAttribute('style');
+      ov.className = 'bg-' + bg;
+      img = ov.querySelector('img');
+      if (img) {
+        img.className = 'ps-gif';
+        img.removeAttribute('style');
+        img.decoding = 'sync';
+        img.setAttribute('fetchpriority', 'high');
+      }
+      // 清除旧的临时光晕节点，统一挂上完整星点 + 呼吸光晕（排在图片前面，保证层级与滤色）
+      ov.querySelectorAll('i').forEach(el => el.remove());
+      const glow = document.createElement('div'); glow.className = 'ps-glow';
+      const stars = document.createElement('div'); stars.className = 'ps-stars';
+      stars.innerHTML = STAR_POINTS.map(([x,y,s,d]) => `<i class="ps-dot" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s;"></i>`).join('');
+      ov.insertBefore(glow, ov.firstChild);
+      ov.insertBefore(stars, ov.firstChild);
+      // 同步底部小字
+      let cap = ov.querySelector('div:not(.ps-stars):not(.ps-glow)');
+      if (spCfg.caption?.trim()) {
+        if (!cap) { cap = document.createElement('div'); ov.appendChild(cap); }
+        cap.removeAttribute('style');
+        cap.className = 'ps-cap';
+        cap.textContent = spCfg.caption.trim();
+      } else if (cap) {
+        cap.remove();
+      }
+      // 如果旧版 pre-splash 没有图片，就补一张（正常使用 HTTP 缓存，不加随机尾巴）
+      if (!img) {
+        img = document.createElement('img');
+        img.className = 'ps-gif'; img.alt = '';
+        img.decoding = 'sync'; img.setAttribute('fetchpriority', 'high');
+        img.src = GIF_PRIMARY;
+        const capNode = ov.querySelector('.ps-cap');
+        ov.insertBefore(img, capNode || null);
+      }
+    } else {
+      if (curOverlay) { clearTimeout(hideTm); curOverlay.remove(); curSkip?.remove(); curOverlay = null; curSkip = null; }
+      ov = document.createElement('div'); ov.id = 'pink-splash'; ov.className = 'bg-' + bg;
+      ov.innerHTML = '<div class="ps-stars">' + STAR_POINTS.map(([x,y,s,d]) => `<i class="ps-dot" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s;"></i>`).join('') + '</div><div class="ps-glow"></div>';
+      img = document.createElement('img'); img.className = 'ps-gif'; img.alt = '';
+      img.decoding = 'sync'; img.setAttribute('fetchpriority', 'high');
+      img.src = GIF_PRIMARY;
+      ov.appendChild(img);
+      if (spCfg.caption?.trim()) {
+        const cap = document.createElement('div'); cap.className = 'ps-cap'; cap.textContent = spCfg.caption.trim();
+        ov.appendChild(cap);
+      }
+      document.body.appendChild(ov);
+    }
 
-    const img = document.createElement('img');
-    img.className = 'ps-gif'; img.alt = '';
-    img.style.display = 'none';
-    ov.appendChild(img);
-
-    let capEl = null;
-    if (spCfg.caption?.trim()) { capEl = document.createElement('div'); capEl.className = 'ps-cap'; capEl.textContent = spCfg.caption.trim(); ov.appendChild(capEl); }
-
+    curSkip?.remove();
     const skip = document.createElement('button');
     skip.type = 'button'; skip.className = 'pink-sp-skip' + (bg === 'light' ? ' lt' : ''); skip.textContent = '跳过';
     skip.onclick = e => { e.stopPropagation(); closeSplash(); };
     ov.onclick = closeSplash;
-
-    document.body.appendChild(ov); document.body.appendChild(skip);
+    document.body.appendChild(skip);
     curOverlay = ov; curSkip = skip;
-    document.getElementById('pink-pre-splash')?.remove();
 
-    const ms = Math.max(1800, Math.min(6000, Math.round((+spCfg.duration || 2.8) * 1000)));
-    let gifShown = false;
-    const armClose = delay => {
-      clearTimeout(hideTm);
-      hideTm = setTimeout(closeSplash, delay);
-    };
-
-    const revealGif = () => {
-      if (curOverlay !== ov || gifShown) return;
-      gifShown = true;
-      waitStar.remove();
-      img.style.display = 'block';
-      requestAnimationFrame(() => img.classList.add('ready'));
-      // 小猫真正出现后，重新完整计时 ms 毫秒
-      armClose(ms);
-    };
-
-    // 顺序尝试：splash.gif.GIF -> 强制刷新重试 splash.gif.GIF -> splash.gif
-    const tries = [GIF_CANDIDATES[0], GIF_CANDIDATES[0] + '?r=' + Date.now(), GIF_CANDIDATES[1]];
-    let ti = 0;
-    const loadNext = () => {
-      if (curOverlay !== ov || gifShown) return;
-      if (ti >= tries.length) {
-        // 全都失败时保留星星并正常结束
-        armClose(ms);
-        return;
-      }
-      const src = tries[ti++];
-      img.onload = () => { if (img.naturalWidth > 0) revealGif(); else loadNext(); };
-      img.onerror = () => setTimeout(loadNext, 180);
-      img.src = src;
-      if (img.complete && img.naturalWidth > 0) revealGif();
-    };
-    loadNext();
-
-    // 兜底：最多 8 秒绝不卡死在开屏（如果小猫在期间加载好了会立刻替换并正常倒计时）
-    armClose(8000);
+    bindSplashImage(ov, img, bg, ms, armClose);
   }
 
-  if (spCfg.enabled !== false && document.body) playSplash();
+  if (spCfg.enabled !== false && document.body) playSplash(true);
   else { document.getElementById('pink-pre-splash')?.remove(); document.getElementById('pink-pre-bg')?.remove(); }
 
   /* 锁屏密码双保险 */
@@ -435,7 +468,7 @@
       card.querySelector('#ps-cap').value = spCfg.caption || '';
       card.querySelectorAll('[data-psbg]').forEach(b => b.classList.toggle('dk', b.dataset.psbg === (spCfg.bg || 'star')));
     };
-    card.querySelector('#ps-pv').onclick = () => playSplash();
+    card.querySelector('#ps-pv').onclick = () => playSplash(false);
     card.querySelectorAll('[data-psbg]').forEach(b => b.onclick = () => { spCfg.bg = b.dataset.psbg; saveSpCfg(); sync(); });
     card.querySelector('#ps-cap').oninput = e => { spCfg.caption = e.target.value; saveSpCfg(); };
     card.querySelector('#ps-dur').oninput = e => { spCfg.duration = +e.target.value; card.querySelector('#ps-dv').textContent = spCfg.duration.toFixed(1) + 's'; saveSpCfg(); };
