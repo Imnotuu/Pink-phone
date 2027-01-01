@@ -130,7 +130,6 @@
             <div class="hint" style="font-family:var(--mn);font-size:9.5px;margin-top:2px;">ID: ${esc(m.handle || '')}</div>
           </div>
         </div>
-        ${m.persona ? `<div class="pm-sn">${esc(m.persona)}</div>` : ''}
       </div>
     `).join('');
     pd.querySelectorAll('[data-mp]').forEach(c => c.onclick = () => { edId = c.dataset.mp; render(); });
