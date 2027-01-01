@@ -696,7 +696,7 @@ const expBk=lt=>{const c=JSON.parse(JSON.stringify(st));if(lt){c.theme.wallpaper
 $('#b-ex').onclick=()=>expBk(false);$('#b-exl').onclick=()=>expBk(true);
 $('#b-im').onclick=()=>{$('#f-js').value='';$('#f-js').click();};
 $('#f-js').onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{st=mD(defS(),JSON.parse(String(r.result)));ens();saveSecLS();await save(true);apG();rHome();toast('匯入成功');}catch(_){toast('無效JSON');}};r.readAsText(f);};
-
+window.__PP__={getSt:()=>st,setSt:v=>{st=v;},save,toast,esc,uid,pImg,td,fT,avH,rHome,rWx,rOl,rMem,apG,opRm,gCh,gAP,gPr,gCN,gCL,gOL,bSys,llm,pCh,oM,cM,ask,goV};
 (async()=>{await loadSt();await loadFont();apG();rHome();setInterval(upCk,15000);if(isLkArm())showLk();})();
 })();
 </script>
