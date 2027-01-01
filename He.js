@@ -189,7 +189,6 @@
             </div>
           </div>
         </div>
-        ${c.persona ? `<div class="pe-sn">${esc(c.persona)}</div>` : ''}
       </div>
     `).join('') || '<div class="empty">还没有角色<br/>点右上角「+ 新建」写下第一个 TA 吧</div>';
     pd.querySelectorAll('[data-op]').forEach(card => card.onclick = () => { edId = card.dataset.op; render(); });
