@@ -88,12 +88,27 @@
     if (mode === 'calm') return (st.stickers || []).filter(s => stickerCat(s) === 'calm');
     return st.stickers || [];
   };
+
+  const svgUri = body => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect x="6" y="6" width="148" height="148" rx="28" fill="#F6F6F8" stroke="#D8D8DF" stroke-width="2"/><rect x="14" y="14" width="132" height="132" rx="22" fill="#FFFFFF" fill-opacity=".88"/>${body}</svg>`
+  );
   function makeTextSticker(txt) {
     const t = String(txt || '').trim().slice(0, 8) || '嗯';
     const fs = t.length <= 2 ? 26 : t.length <= 4 ? 20 : 15;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect x="6" y="6" width="148" height="148" rx="28" fill="#F6F6F8" stroke="#D8D8DF" stroke-width="2"/><rect x="14" y="14" width="132" height="132" rx="22" fill="#FFFFFF" fill-opacity=".86"/><text x="80" y="86" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="600" fill="#1E1E20" font-family="PingFang SC,Songti SC,sans-serif">${t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</text></svg>`;
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    return svgUri(`<text x="80" y="86" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="600" fill="#1E1E20" font-family="PingFang SC,Songti SC,sans-serif">${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
   }
+
+  /* 免联网黑白灰 ins 线稿表情图鉴（0 额度，永远可用） */
+  const INS_LINE_ART = [
+    { tag: '猫猫', cat: 'cute', kw: '猫猫 可爱 贴贴', art: '<path d="M50 96c0-22 13-34 30-34s30 12 30 34c0 14-12 22-30 22s-30-8-30-22z" fill="none" stroke="#222225" stroke-width="3"/><path d="M56 69l-6-20 18 10M104 69l6-20-18 10" fill="none" stroke="#222225" stroke-width="3" stroke-linejoin="round"/><circle cx="69" cy="86" r="2.8" fill="#222225"/><circle cx="91" cy="86" r="2.8" fill="#222225"/><path d="M76 93c2 2.5 4 2.5 4 0 0 2.5 2 2.5 4 0" fill="none" stroke="#222225" stroke-width="2.4" stroke-linecap="round"/><text x="80" y="135" text-anchor="middle" font-size="11" fill="#7C7C82" font-family="sans-serif">盯——</text>' },
+    { tag: '害羞', cat: 'cute', kw: '害羞 脸红 开心', art: '<circle cx="80" cy="78" r="29" fill="none" stroke="#222225" stroke-width="3"/><path d="M64 73q4-4 8 0M88 73q4-4 8 0" fill="none" stroke="#222225" stroke-width="2.6" stroke-linecap="round"/><line x1="60" y1="84" x2="67" y2="82" stroke="#B68A90" stroke-width="2.6" stroke-linecap="round"/><line x1="93" y1="82" x2="100" y2="84" stroke="#B68A90" stroke-width="2.6" stroke-linecap="round"/><path d="M74 90q6 5 12 0" fill="none" stroke="#222225" stroke-width="2.4" stroke-linecap="round"/><text x="80" y="132" text-anchor="middle" font-size="11" fill="#7C7C82" font-family="sans-serif">唔…</text>' },
+    { tag: '抱抱', cat: 'cute', kw: '抱抱 贴贴 开心', art: '<circle cx="68" cy="72" r="16" fill="none" stroke="#222225" stroke-width="2.8"/><circle cx="94" cy="75" r="14" fill="none" stroke="#222225" stroke-width="2.8"/><path d="M52 110c2-16 14-22 28-22s26 6 28 22" fill="none" stroke="#222225" stroke-width="2.8" stroke-linecap="round"/><path d="M80 49c-3-6-10-4-10 2 0 5 10 11 10 11s10-6 10-11c0-6-7-8-10-2z" fill="#222225"/><text x="80" y="133" text-anchor="middle" font-size="11" fill="#7C7C82" font-family="sans-serif">抱一下</text>' },
+    { tag: '摸头', cat: 'cute', kw: '摸头 乖 贴贴', art: '<circle cx="80" cy="88" r="24" fill="none" stroke="#222225" stroke-width="2.8"/><path d="M54 58c14-10 38-10 52 0" fill="none" stroke="#222225" stroke-width="3" stroke-linecap="round"/><circle cx="71" cy="86" r="2.4" fill="#222225"/><circle cx="89" cy="86" r="2.4" fill="#222225"/><path d="M75 95q5 4 10 0" fill="none" stroke="#222225" stroke-width="2.4" stroke-linecap="round"/><text x="80" y="134" text-anchor="middle" font-size="11" fill="#7C7C82" font-family="sans-serif">乖</text>' },
+    { tag: '哭哭', cat: 'cute', kw: '哭哭 委屈 难过', art: '<circle cx="80" cy="78" r="28" fill="none" stroke="#222225" stroke-width="2.8"/><path d="M64 74h10M86 74h10" stroke="#222225" stroke-width="2.6" stroke-linecap="round"/><path d="M68 78v18M92 78v18" stroke="#8C9099" stroke-width="2.4" stroke-dasharray="3 3" stroke-linecap="round"/><path d="M74 96q6-5 12 0" fill="none" stroke="#222225" stroke-width="2.4" stroke-linecap="round"/><text x="80" y="134" text-anchor="middle" font-size="11" fill="#7C7C82" font-family="sans-serif">委屈</text>' },
+    { tag: '晚安', cat: 'calm', kw: '晚安 睡觉 早点睡', art: '<path d="M92 52a26 26 0 1 0 22 38 20 20 0 1 1-22-38z" fill="none" stroke="#222225" stroke-width="2.8" stroke-linejoin="round"/><path d="M106 54v8M102 58h8" stroke="#222225" stroke-width="2" stroke-linecap="round"/><text x="80" y="132" text-anchor="middle" font-size="12" font-weight="600" fill="#222225" font-family="sans-serif">晚安</text>' },
+    { tag: '开心', cat: 'cute', kw: '开心 微笑 眨眼', art: '<circle cx="80" cy="78" r="28" fill="none" stroke="#222225" stroke-width="2.8"/><path d="M64 75q4-6 8 0M88 75q4-6 8 0" fill="none" stroke="#222225" stroke-width="2.6" stroke-linecap="round"/><path d="M68 88q12 10 24 0" fill="none" stroke="#222225" stroke-width="2.6" stroke-linecap="round"/><text x="80" y="134" text-anchor="middle" font-size="11" fill="#7C7C82" font-family="sans-serif">心情很好</text>' },
+    { tag: '微笑', cat: 'calm', kw: '微笑 喝茶 在忙', art: '<path d="M55 76h44v18c0 12-9 20-22 20s-22-8-22-20z" fill="none" stroke="#222225" stroke-width="2.8" stroke-linejoin="round"/><path d="M99 81h7c4 0 6 3 6 7s-2 7-6 7h-7" fill="none" stroke="#222225" stroke-width="2.6"/><path d="M68 62q3-6 0-12M82 62q3-6 0-12" fill="none" stroke="#7C7C82" stroke-width="2" stroke-linecap="round"/><text x="80" y="134" text-anchor="middle" font-size="11" fill="#7C7C82" font-family="sans-serif">喝杯茶</text>' }
+  ];
 
   function ensureData() {
     const p = P(); if (!p) return null;
@@ -170,7 +185,7 @@
     return null;
   };
 
-  let curTab = 'msgs', curTid = null, replyMsg = null, busy = false, compTm = null, stkTab = 'mine', netRes = [], netBusy = false, builtExtras = false;
+  let curTab = 'msgs', curTid = null, replyMsg = null, busy = false, compTm = null, stkTab = 'mine', netRes = [], netBusy = false, netHint = '', builtExtras = false;
 
   function setupDOM() {
     if (builtExtras) return;
@@ -490,7 +505,7 @@
         </div>
         <div class="wx-grp gl">
           <div class="wx-row" id="wx2-fav-btn"><span class="wx2-rowic">${IC.fav}</span><span>收藏</span><span class="wi-v">${st.favorites.length} 条 ›</span></div>
-          <div class="wx-row" id="wx2-stk-btn"><span class="wx2-rowic">${IC.stk}</span><span>表情包图库（共用 · 联网搜图）</span><span class="wi-v">${st.stickers.length} 张 ›</span></div>
+          <div class="wx-row" id="wx2-stk-btn"><span class="wx2-rowic">${IC.stk}</span><span>表情包图库（共用 · 搜图/贴纸）</span><span class="wi-v">${st.stickers.length} 张 ›</span></div>
           <div class="wx-row" id="wx2-mo-btn"><span class="wx2-rowic">${IC.mo}</span><span>我的朋友圈</span><span class="wi-v">›</span></div>
           <div class="wx-row" id="wx2-wl-btn"><span class="wx2-rowic">${IC.bag}</span><span>星屑钱包</span><span class="wi-v">${st.wallet?.coins ?? 0} ›</span></div>
         </div>
@@ -645,7 +660,6 @@
     return text.trim();
   }
 
-  /* 严格过滤出当前角色允许发的系统提示 + 后置兜底防 OOC */
   function buildFilteredSys(t, st, ch, me, ms) {
     const p = P(), stkInfo = getTargetStk(t), allowList = allowedStickers(st, stkInfo.mode);
     const autoTip = `\n\n【自主微聊档案】你现在的微信状态是「${t.mood}」，拍一拍后缀是「${t.pat}」。完全按你自己的性格决定要不要换——活跃爱换的人设可偶尔在末尾附带 <mood>新状态</mood> 或 <pat>新拍一拍</pat>，高冷懒得换的人设请保持不加。`;
@@ -655,7 +669,7 @@
 
     if (t.isMain) {
       const origStickers = st.stickers;
-      st.stickers = allowList; // 临时过滤后调用 p.bSys，确保 100% 不泄露禁用的萌图标签
+      st.stickers = allowList;
       let sys = '';
       try { sys = p.bSys(ch, ms.slice(-5).map(x => x.content || '').join('\n'), 'chat'); }
       finally { st.stickers = origStickers; }
@@ -933,27 +947,65 @@
     document.getElementById('wx2-fav').classList.add('open');
   }
 
-  const TAG_MAP = { '开心': 'happy', '害羞': 'blush', '抱抱': 'hug', '摸头': 'pat', '哭哭': 'cry', '晚安': 'sleep', '眨眼': 'wink', '贴贴': 'cuddle', '猫猫': 'cat', '微笑': 'smile' };
+  /* 表情包多源搜图（带超时保护 + 国内稳定 ins 线稿贴纸保底，绝不误报“没联网”） */
+  const TAG_MAP = { '开心': 'happy', '害羞': 'blush', '抱抱': 'hug', '摸头': 'pat', '哭哭': 'cry', '晚安': 'sleep', '眨眼': 'wink', '贴贴': 'cuddle', '猫猫': 'cat', '狗狗': 'dog', '微笑': 'smile' };
   const CALM_WORDS = ['收到', '早点睡', '嗯', '在忙', '别熬夜', '喝水'];
+
+  async function fetchJson(url, ms = 4200) {
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (!r.ok) throw new Error('http ' + r.status);
+      return await r.json();
+    } finally { clearTimeout(tm); }
+  }
+
   async function searchFreeStickers(kw) {
-    const q = (kw || '').trim() || '开心';
-    netBusy = true; renderStickers();
+    const q = (kw || '').trim() || '猫猫';
+    netBusy = true; netHint = '';
+    const insHits = INS_LINE_ART.filter(x => x.tag.includes(q) || x.kw.includes(q) || q.includes(x.tag));
+    const localList = (insHits.length ? insHits : INS_LINE_ART.slice(0, 4)).map(x => ({
+      tag: x.tag, cat: x.cat, src: svgUri(x.art), isIns: true
+    }));
+    netRes = localList;
+    renderStickers();
+
     try {
       const mapped = Object.entries(TAG_MAP).find(([k]) => q.includes(k))?.[1] || 'happy';
+      let online = [];
       if (mapped === 'cat') {
-        const arr = [];
-        for (let i = 0; i < 6; i++) {
-          const j = await (await fetch(`https://cataas.com/cat?json=true&t=${Date.now()}_${i}`)).json();
-          if (j?.url) arr.push({ tag: '猫猫', cat: 'cute', src: j.url.startsWith('http') ? j.url : 'https://cataas.com' + j.url });
+        try {
+          const j = await fetchJson('https://api.thecatapi.com/v1/images/search?limit=6');
+          online = (Array.isArray(j) ? j : []).map(x => ({ tag: '猫猫', cat: 'cute', src: x.url }));
+        } catch (_) {
+          const j = await fetchJson(`https://cataas.com/cat?json=true&t=${Date.now()}`);
+          if (j?.url) online = [{ tag: '猫猫', cat: 'cute', src: j.url.startsWith('http') ? j.url : 'https://cataas.com' + j.url }];
         }
-        netRes = arr;
+      } else if (mapped === 'dog') {
+        const j = await fetchJson('https://dog.ceo/api/breeds/image/random/6');
+        online = (j?.message || []).map(u => ({ tag: '狗狗', cat: 'cute', src: u }));
       } else {
-        const j = await (await fetch(`https://api.nekos.best/api/v2/${mapped}?amount=6`)).json();
-        netRes = (j?.results || []).map(x => ({ tag: q, cat: (mapped === 'sleep' || mapped === 'smile') ? 'calm' : 'cute', src: x.url }));
+        try {
+          const j = await fetchJson(`https://api.nekos.best/api/v2/${mapped}?amount=6`);
+          online = (j?.results || []).map(x => ({ tag: q, cat: (mapped === 'sleep' || mapped === 'smile') ? 'calm' : 'cute', src: x.url }));
+        } catch (_) {
+          const wMap = { happy: 'happy', blush: 'blush', hug: 'hug', pat: 'pat', cry: 'cry', wink: 'wink', cuddle: 'cuddle', smile: 'smile', sleep: 'happy' };
+          const j = await fetchJson(`https://api.waifu.pics/sfw/${wMap[mapped] || 'happy'}`);
+          if (j?.url) online = [{ tag: q, cat: 'cute', src: j.url }];
+        }
       }
-      if (!netRes.length) P()?.toast('暂未找到相关图片，换个词试试');
-    } catch (_) { P()?.toast('公开图库连接失败，请检查网络'); }
-    finally { netBusy = false; renderStickers(); }
+      if (online.length) {
+        netRes = [...online, ...localList];
+        netHint = `已找到 ${online.length} 张图库表情 + ${localList.length} 张 ins 线稿贴纸`;
+      } else {
+        netHint = '海外公开图库暂时没响应，已为你保留下方免联网 ins 线稿贴纸～';
+      }
+    } catch (_) {
+      netHint = '海外图库在当前网络暂时连不上，已为你展示免联网 ins 线稿贴纸（0 流量、点一下就能存）';
+    } finally {
+      netBusy = false; renderStickers();
+    }
   }
 
   function renderStickers() {
@@ -964,30 +1016,29 @@
     box.innerHTML = `
       <div class="wx2-seg gh">
         <button type="button" class="${stkTab === 'mine' ? 'on' : ''}" id="sk2-t1">已存共用表情 (${st.stickers.length})</button>
-        <button type="button" class="${stkTab === 'net' ? 'on' : ''}" id="sk2-t2">联网搜图 (0额度)</button>
+        <button type="button" class="${stkTab === 'net' ? 'on' : ''}" id="sk2-t2">找表情 / ins贴纸 (0额度)</button>
       </div>
       ${stkTab === 'mine' ? `
         <div class="card gl">
           <div class="lbl">一键存入极简文字表情（适合稳重/克制人设）</div>
-          <div class="wx2-tags">${CALM_WORDS.map(w => `<button type="button" class="btn sm" data-mktxt="${w}">+ ${w}</button>`).join('')}<button type="button" class="btn sm dk" id="sk2-mki">+ 自定义文字</button></div>
+          <div class="wx2-tags">${CALM_WORDS.map(w => `<button type="button" class="btn sm" data-mktxt="${w}">+ ${w}</button>`).join('')}<button type="button" class="btn sm dk" id="sk2-mki">+ 自定义文字</button><button type="button" class="btn sm" id="sk2-url">+ 贴图片链接</button></div>
         </div>
         <div class="stk-g">${st.stickers.map(s => {
           const ct = stickerCat(s);
           return `<div class="stk-card gl"><img src="${esc(s.src)}"/><b>${esc(s.tag)}</b><div class="btns" style="width:100%;"><button type="button" class="btn sm" data-skcat="${esc(s.id)}">${ct === 'calm' ? '稳重' : '可爱'}</button><button type="button" class="btn sm dg" data-sd="${esc(s.id)}">删</button></div></div>`;
-        }).join('') || '<div class="empty" style="grid-column:1/-1;">图库还是空的，点上方极简文字、「联网搜图」或右上「+上传」</div>'}</div>
+        }).join('') || '<div class="empty" style="grid-column:1/-1;">图库还是空的，点上方极简文字、切「找表情」或右上「+上传」</div>'}</div>
       ` : `
         <div class="card gl">
-          <div class="hint" style="margin-bottom:7px;">直接搜免费公开图库，<b>绝不消耗你的聊天 / 生图 API 额度</b>。点一下即可存进共用图库。</div>
-          <div class="row" style="margin-bottom:6px;"><input class="inp" id="sk2-q" placeholder="搜情绪词，如：害羞 / 抱抱 / 猫猫"/><button type="button" class="btn sm dk" id="sk2-go">搜索</button></div>
+          <div class="hint" style="margin-bottom:7px;">搜 <b>0 额度</b>免费图库 + 免联网 ins 线稿贴纸，点一下即可存进共用图库。</div>
+          <div class="row" style="margin-bottom:6px;"><input class="inp" id="sk2-q" placeholder="搜关键词，如：猫猫 / 害羞 / 抱抱 / 晚安"/><button type="button" class="btn sm dk" id="sk2-go">搜索</button></div>
           <div class="wx2-tags">${Object.keys(TAG_MAP).map(k => `<button type="button" class="btn sm" data-sk2t="${k}">${k}</button>`).join('')}</div>
+          ${netBusy ? '<div class="hint" style="margin-top:6px;">正在同步海外公开图库（先展示免联网 ins 贴纸）…</div>' : (netHint ? `<div class="hint" style="margin-top:6px;">${esc(netHint)}</div>` : '')}
         </div>
-        ${netBusy ? '<div class="empty">正在免费公开图库里找图…</div>' : `
-          <div class="stk-g">${netRes.map((r, i) => `<div class="stk-card gl" style="cursor:pointer;" data-sk2add="${i}"><img src="${esc(r.src)}"/><span>+ 存「${esc(r.tag)}」</span></div>`).join('')}</div>
-        `}
+        <div class="stk-g">${netRes.map((r, i) => `<div class="stk-card gl" style="cursor:pointer;" data-sk2add="${i}"><img src="${esc(r.src)}"/><span>+ 存「${esc(r.tag)}」</span></div>`).join('')}</div>
       `}
     `;
     box.querySelector('#sk2-t1').onclick = () => { stkTab = 'mine'; renderStickers(); };
-    box.querySelector('#sk2-t2').onclick = () => { stkTab = 'net'; if (!netRes.length) searchFreeStickers('开心'); else renderStickers(); };
+    box.querySelector('#sk2-t2').onclick = () => { stkTab = 'net'; if (!netRes.length) searchFreeStickers('猫猫'); else renderStickers(); };
     box.querySelectorAll('[data-mktxt]').forEach(b => b.onclick = () => {
       const w = b.dataset.mktxt;
       st.stickers.unshift({ id: p.uid('sk'), tag: w, cat: 'calm', scope: 'all', src: makeTextSticker(w) });
@@ -998,6 +1049,20 @@
       st.stickers.unshift({ id: p.uid('sk'), tag: w.slice(0, 8), cat: 'calm', scope: 'all', src: makeTextSticker(w) });
       p.save(); renderStickers();
     });
+    const urli = box.querySelector('#sk2-url');
+    if (urli) urli.onclick = () => p.oM('贴图片链接存表情', `
+      <div class="fld"><label class="lbl">图片网址（https://...）</label><input class="inp" id="sku-u" placeholder="粘贴你在网上复制的表情图片链接"/></div>
+      <div class="fld"><label class="lbl">情绪标签</label><input class="inp" id="sku-t" value="开心" placeholder="例如：摸头 / 猫猫"/></div>
+      <button type="button" class="btn dk" style="width:100%;" id="sku-ok">存进共用图库</button>
+    `, () => {}) || setTimeout(() => {
+      const ok = document.getElementById('sku-ok');
+      if (ok) ok.onclick = () => {
+        const u = document.getElementById('sku-u').value.trim(), t = document.getElementById('sku-t').value.trim() || '表情';
+        if (!/^https?:\/\//i.test(u)) return p.toast('请贴完整的 https:// 图片链接');
+        st.stickers.unshift({ id: p.uid('sk'), tag: t, cat: stickerCat({ tag: t }), scope: 'all', src: u });
+        p.save(); p.cM(); renderStickers(); p.toast('已存进共用图库');
+      };
+    }, 30);
     box.querySelectorAll('[data-skcat]').forEach(b => b.onclick = () => {
       const s = st.stickers.find(x => x.id === b.dataset.skcat);
       if (s) { s.cat = stickerCat(s) === 'calm' ? 'cute' : 'calm'; p.save(); renderStickers(); }
