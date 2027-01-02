@@ -4,7 +4,7 @@
   window.__PINK_LOADER_ON__ = true;
 
   const stEl = document.createElement('style');
-  stEl.textContent = `[data-cid^="ext_"] .grip{display:none!important;}.is-ed [data-cid^="ext_"]{cursor:grab;}`;
+  stEl.textContent = `[data-cid^="ext_"] .grip{display:none!important;}.is-ed [data-cid^="ext_"]{cursor:grab;}[data-cid^="ext_"]:not(.pink-ext-tile) .cv-inner{opacity:0!important;}`;
   document.head.appendChild(stEl);
 
   const OLD_POS_KEY = 'pink_extra_app_pos_v1';
@@ -225,7 +225,7 @@
     }
   };
 
-  /* 把游戏厅接入原生跨页网格（无需再重新上传 Game.js） */
+  /* 把游戏厅接入原生跨页网格 */
   const GAME_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8.5 10.2v3.6M6.7 12h3.6"/><circle cx="15.2" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12.9" r=".9" fill="currentColor" stroke="none"/></svg>`;
   window.__PINK_HOME__.mountApp({
     id: 'game', label: '游戏厅', svg: GAME_SVG, cls: 'pink-game-tile',
@@ -236,16 +236,14 @@
   setTimeout(syncExtApps, 500);
   setTimeout(syncExtApps, 1200);
 
-  /* 目录加载器（已预留 Widgets.js 位置，以后添小组件也不用动 patch.js） */
+  /* 并行下载、按序执行，开屏期间即加载完毕，不闪白不闪便签 */
   const MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Music.js', 'Weather.js', 'Calendar.js', 'Memorial.js', 'Proactive.js', 'Game.js', 'Widgets.js', 'WeChat.js'];
   const v = Date.now();
-  const loadNext = i => {
-    if (i >= MODS.length) return;
+  MODS.forEach(src => {
     const s = document.createElement('script');
-    s.src = `${MODS[i]}?v=${v}`;
-    s.onload = () => { cleanLegacyGameTiles(); loadNext(i + 1); };
-    s.onerror = () => loadNext(i + 1);
+    s.src = `${src}?v=${v}`;
+    s.async = false;
+    s.onload = () => { cleanLegacyGameTiles(); scheduleSync(); };
     document.body.appendChild(s);
-  };
-  loadNext(0);
+  });
 })();
