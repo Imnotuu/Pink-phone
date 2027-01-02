@@ -43,13 +43,13 @@
 .wx2-mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:4px 0;}
 .wx2-mit{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;}
 .wx2-mit span{font-size:10px;color:var(--ink2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-/* 外层 #sk-list 占满整行竖排，内部表情格子保持3列正方形 */
 #sk-list{display:flex!important;flex-direction:column!important;gap:9px!important;width:100%!important;}
 #sk-list .stk-g,#qstk-g{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:8px!important;width:100%!important;}
 .stk-card,.stk-c{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px;border-radius:14px;overflow:hidden;min-width:0;}
 .stk-card img,.stk-c img{width:100%!important;aspect-ratio:1/1;object-fit:contain;border-radius:10px;background:rgba(255,255,255,.62);display:block;}
 .stk-card b,.stk-card span,.stk-c span{font-size:10.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}
 .cm-stk{width:96px!important;height:96px!important;object-fit:contain;border-radius:12px;background:rgba(255,255,255,.5);}
+.wx2-vwrap{display:flex;flex-direction:column;gap:4px;max-width:100%;}
 `;
   const stEl = document.createElement('style'); stEl.textContent = css; document.head.appendChild(stEl);
 
@@ -70,6 +70,74 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sc = s % 60;
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(sc).padStart(2, '0')}` : `${m}:${String(sc).padStart(2, '0')}`;
   };
+
+  /* 语音转文字状态集合 + TTS 朗读支持 */
+  const trSet = new Set();
+  let ttsAu = null, playingVid = null;
+  const stopTts = () => {
+    if (ttsAu) { ttsAu.pause(); ttsAu = null; }
+    playingVid = null;
+    document.querySelectorAll('.v-bar.pl').forEach(e => e.classList.remove('pl'));
+  };
+  const epUrl = (b, path) => {
+    const u = (b || '').trim().replace(/\/+$/, '').replace(/\/(chat\/completions|images\/generations|audio\/speech|models)$/, '');
+    return !u ? '' : (/\/v\d+$/.test(u) ? u + path : u + '/v1' + path);
+  };
+  const openAudioDB = () => new Promise((rs, rj) => {
+    const r = indexedDB.open('PinkMiniPhoneDB', 2);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+      if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio');
+    };
+    r.onsuccess = () => rs(r.result);
+    r.onerror = () => rj(r.error);
+  });
+  async function playVoiceTTS(id, text) {
+    const p = P(), st = ensureData();
+    if (playingVid === id) { stopTts(); return; }
+    try {
+      const db = await openAudioDB();
+      let dataUrl = await new Promise(rs => {
+        const req = db.transaction('audio', 'readonly').objectStore('audio').get(id);
+        req.onsuccess = () => rs(req.result || null);
+        req.onerror = () => rs(null);
+      });
+      if (!dataUrl) {
+        const base = (st.ttsApi?.baseUrl || st.api?.baseUrl || '').trim();
+        const key = (st.ttsApi?.apiKey || st.api?.apiKey || '').trim();
+        const mdl = (st.ttsApi?.model || '').trim();
+        if (!base || !key || !mdl) {
+          trSet.add(id); renderRoom();
+          return p.toast('还没配声音模型，已直接帮你转成文字啦');
+        }
+        p.toast('正在生成语音…', 2500);
+        const r = await fetch(epUrl(base, '/audio/speech'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+          body: JSON.stringify({ model: mdl, input: text, voice: (st.ttsApi?.voice || 'alloy').trim() })
+        });
+        if (!r.ok) throw new Error(`语音接口异常 ${r.status}`);
+        const blob = await r.blob();
+        dataUrl = await new Promise((rs, rj) => {
+          const fr = new FileReader();
+          fr.onload = () => rs(String(fr.result));
+          fr.onerror = rj;
+          fr.readAsDataURL(blob);
+        });
+        try { db.transaction('audio', 'readwrite').objectStore('audio').put(dataUrl, id); } catch (_) {}
+      }
+      stopTts();
+      const a = new Audio(dataUrl);
+      ttsAu = a; playingVid = id;
+      document.querySelector(`[data-vid="${CSS.escape(id)}"]`)?.classList.add('pl');
+      a.onended = a.onerror = stopTts;
+      await a.play();
+    } catch (e) {
+      stopTts();
+      p.toast(e.message || '语音播放失败');
+    }
+  }
 
   const STK_MODE_LBL = { none: '不发表情', calm: '仅稳重文字', all: '全图库可用' };
   const stickerCat = s => {
@@ -416,7 +484,7 @@
       });
       mp.innerHTML = sorted.map(t => {
         const last = t.chats[t.chats.length - 1];
-        let preview = !last ? '暂无消息，点此开始聊天' : last.recalled ? '[撤回了一条消息]' : last.type === 'sticker' ? `[表情：${last.content}]` : last.content;
+        let preview = !last ? '暂无消息，点此开始聊天' : last.recalled ? '[撤回了一条消息]' : last.type === 'sticker' ? `[表情：${last.content}]` : last.type === 'voice' ? `[语音 ${last.duration || 3}"]` : last.content;
         if (last && t.isGroup && !last.sys && !last.recalled && last.senderName) preview = `${last.senderName}：${preview}`;
         return `<div class="mr gl ${t.meta.pin ? 'wx2-pin' : ''}" data-wxrm="${esc(t.id)}">
           ${t.isGroup ? groupAvaHTML(t.group, ch.id) : `<div class="ava">${p.avH(t.avatar, showName(t))}</div>`}
@@ -656,8 +724,17 @@
       let node = '';
       if (m.type === 'image' && m.src) node = `<img class="cm-img" referrerpolicy="no-referrer" src="${esc(m.src)}"/>`;
       else if (m.type === 'sticker' && m.src) node = `<img class="cm-stk" referrerpolicy="no-referrer" src="${esc(m.src)}"/>`;
-      else if (m.type === 'voice') node = `<div class="v-bar" data-vid="${esc(m.id)}" data-vt="1"><b>${m.duration || 3}"</b><span class="tg">${esc(m.emotion || '语音')}</span></div>`;
-      else if (m.type === 'packet') node = `<div class="pk-c" data-pk="${esc(m.id)}"><div class="pk-h">星屑红包</div><div style="padding:8px;"><b>${esc(m.content)}</b><div class="hint">${m.opened ? `已领 ${m.amount}` : '点开'}</div></div></div>`;
+      else if (m.type === 'voice') {
+        const opened = trSet.has(m.id);
+        node = `<div class="wx2-vwrap" style="align-items:${u ? 'flex-end' : 'flex-start'};">
+          <div class="v-bar ${playingVid === m.id ? 'pl' : ''}" data-vid="${esc(m.id)}" data-vt="1">
+            <b>${m.duration || Math.max(2, Math.round(String(m.content || '').length / 3.8))}"</b>
+            <span class="tg">${esc(m.emotion || '语音')}</span>
+            <span class="hint" style="margin-left:auto;font-size:10px;">${opened ? '收起' : '转文字'}</span>
+          </div>
+          ${opened ? `<div class="bb ${u ? 'me' : 'ai'}" style="font-size:12.5px;">${esc(m.content)}</div>` : ''}
+        </div>`;
+      } else if (m.type === 'packet') node = `<div class="pk-c" data-pk="${esc(m.id)}"><div class="pk-h">星屑红包</div><div style="padding:8px;"><b>${esc(m.content)}</b><div class="hint">${m.opened ? `已领 ${m.amount}` : '点开'}</div></div></div>`;
       else node = `<div class="bb ${u ? 'me' : 'ai'}">${esc(m.content)}</div>`;
 
       const senderLabel = (!u && t.isGroup) ? `<b style="color:var(--ink2);font-family:var(--ui);font-size:9.5px;">${esc(m.senderName || '群友')}</b>` : '';
@@ -668,6 +745,8 @@
         ${m.qt ? `<div class="cm-qt">${esc(m.qt)}</div>` : ''}
         <div class="cm-line">${m.err ? '<span class="cm-err" title="已拉黑拒收">!</span>' : ''}${gAva}${node}</div>
         <div class="cm-acts">
+          ${m.type === 'voice' ? `<button type="button" class="btn sm" data-ac="vt">${trSet.has(m.id) ? '收起' : '转文字'}</button>` : ''}
+          ${(m.type === 'voice' || m.type === 'text') ? '<button type="button" class="btn sm" data-ac="tts">听</button>' : ''}
           <button type="button" class="btn sm" data-ac="fv">收藏</button>
           <button type="button" class="btn sm" data-ac="qt">引用</button>
           ${u ? '<button type="button" class="btn sm" data-ac="rc">撤回</button>' : ''}
@@ -716,11 +795,12 @@
 
     const tags = [...new Set(allowList.map(s => s.tag).filter(Boolean))];
     const stkTip = tags.length ? `\n\n【可用表情标签】可用 <sticker>标签</sticker>（仅限：${tags.join('、')}）。` : '';
+    const vTip = st.api?.allowVoiceBar ? '偶尔可用 `<voice emotion="情绪">台词</voice>` 发语音条。' : '';
     const sys = [
       `沉浸式手机微信聊天。你现在扮演「${t.name}」。`,
       `【关系与背景】你是「${me.name}」（男主「${ch.name}」的故事线）里的「${t.rel}」。`,
       st.api.splitBubble ? '可用 `|||` 拆成 1~2 条短气泡。' : '',
-      stkTip, stkGuard, autoTip
+      vTip, stkTip, stkGuard, autoTip
     ].filter(Boolean).join('\n');
     return { sys, allowList, mode: stkInfo.mode };
   }
@@ -739,7 +819,10 @@
     try {
       const ms = t.chats;
       const hi = ms.filter(x => !x.sys && !x.recalled && !x.err).slice(-(+st.api.contextTurns || 20))
-        .map(x => ({ role: x.role === 'assistant' ? 'assistant' : 'user', content: x.qt ? `[引用：${x.qt}]\n${x.content}` : (x.content || '') }));
+        .map(x => {
+          const body = x.type === 'voice' ? `<voice>${x.content}</voice>` : (x.content || '');
+          return { role: x.role === 'assistant' ? 'assistant' : 'user', content: x.qt ? `[引用：${x.qt}]\n${body}` : body };
+        });
       if (extraUserText) hi.push({ role: 'user', content: extraUserText });
 
       const { sys, allowList } = buildFilteredSys(t, st, ch, me, ms);
@@ -894,7 +977,7 @@
         if (!confirm(`确定退出并删除群聊「${grp.name}」吗？`)) return;
         wd.groups = wd.groups.filter(x => x.id !== grp.id); delete wd.groupChats[grp.id];
         p.save(); document.getElementById('wx2-prof').classList.remove('open'); document.getElementById('room').classList.remove('open');
-        clearInterval(compTm); curTid = null; renderWx(); p.toast('已退出群聊');
+        clearInterval(compTm); stopTts(); curTid = null; renderWx(); p.toast('已退出群聊');
       };
       document.getElementById('wx2-prof').classList.add('open');
       return;
@@ -960,7 +1043,7 @@
       if (!confirm(`确定删除好友「${t.name}」吗？`)) return;
       const wd = getWorld(); wd.npcs = wd.npcs.filter(x => x.id !== t.id); delete wd.npcChats[t.id];
       p.save(); document.getElementById('wx2-prof').classList.remove('open'); document.getElementById('room').classList.remove('open');
-      clearInterval(compTm); curTid = null; renderWx(); p.toast(`已删除「${t.name}」`);
+      clearInterval(compTm); stopTts(); curTid = null; renderWx(); p.toast(`已删除「${t.name}」`);
     };
     document.getElementById('wx2-prof').classList.add('open');
   }
@@ -983,7 +1066,6 @@
     document.getElementById('wx2-fav').classList.add('open');
   }
 
-  /* 表情包图库：已存管理 + 全选批量导入链接 */
   function renderStickers() {
     const p = P(); if (!p) return;
     const st = ensureData(), esc = p.esc, box = document.getElementById('sk-list');
@@ -1098,7 +1180,7 @@ https://pic1.imgdb.cn/i/xxx.jpg
 
     if (target?.closest?.('#rm-x')) {
       e.stopImmediatePropagation(); e.preventDefault();
-      clearInterval(compTm); P().save();
+      clearInterval(compTm); stopTts(); P().save();
       document.getElementById('room')?.classList.remove('open');
       curTid = null; renderWx(); return;
     }
@@ -1195,6 +1277,11 @@ https://pic1.imgdb.cn/i/xxx.jpg
         m.content = m.variants[m.vIdx]; p.save(); return renderRoom();
       }
       const ac = target.closest('[data-ac]')?.dataset.ac;
+      if (ac === 'vt') {
+        if (trSet.has(m.id)) trSet.delete(m.id); else trSet.add(m.id);
+        return renderRoom();
+      }
+      if (ac === 'tts') return playVoiceTTS(m.id, m.content);
       if (ac === 'fv') {
         const ch = p.gCh(), me = p.gPr(ch);
         st.favorites.unshift({
@@ -1221,6 +1308,10 @@ https://pic1.imgdb.cn/i/xxx.jpg
           if (nt) { if (!m.variants) m.variants = [m.content]; m.variants.push(nt); m.vIdx = m.variants.length - 1; m.content = nt; p.save(); renderRoom(); }
         } catch (er) { p.toast(er.message); }
         return;
+      }
+      if (target.closest('[data-vt]')) {
+        if (trSet.has(m.id)) trSet.delete(m.id); else trSet.add(m.id);
+        return renderRoom();
       }
       row.classList.toggle('act');
     }
