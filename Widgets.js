@@ -26,7 +26,7 @@
   position:absolute;overflow:hidden;border-radius:4px;
   display:flex;flex-direction:column;justify-content:space-between;
   padding:4.5% 5.5%;line-height:1.2;pointer-events:none;
-  background:linear-gradient(180deg,rgba(232,234,239,.9) 0%,rgba(222,224,231,.95) 100%);
+  background:linear-gradient(180deg,rgba(232,234,239,.92) 0%,rgba(222,224,231,.96) 100%);
   box-shadow:inset 0 1px 4px rgba(42,44,54,.14);
 }
 .pfp-glint{
@@ -48,10 +48,14 @@
   padding:2px 0;overflow:hidden;
 }
 .pfp-bb{
-  max-width:94%;padding:2px 4.5px;border-radius:5px;
-  font-family:var(--sf);font-size:clamp(6.8px,2.15cqi,9px);line-height:1.22;
-  word-break:break-word;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-  box-shadow:0 1px 2px rgba(0,0,0,.04);
+  max-width:94%;padding:2.5px 4.5px;border-radius:5px;
+  font-family:var(--sf);font-size:clamp(6.8px,2.15cqi,9px);line-height:1.25;
+  box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden;
+}
+/* 双层 clamp：彻底修掉 iOS Safari 第 3 行半截字偷跑出来的 Bug */
+.pfp-bb>span{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;word-break:break-word;
 }
 .pfp-bb.ai{align-self:flex-start;background:rgba(255,255,255,.92);color:#232428;border-top-left-radius:2px;}
 .pfp-bb.me{align-self:flex-end;background:rgba(50,52,58,.86);color:#fff;border-top-right-radius:2px;}
@@ -80,7 +84,7 @@
 
   const DEF_BOX = { l: 30.8, t: 13.0, w: 37.6, h: 28.2, r: 6 };
   const CANDIDATES = ['flipphone.PNG', 'flipphone.png', 'flipphone.jpg', 'flipphone.JPG', 'flipphone.jpeg'];
-  const CACHE_KEY = 'flip_cutout_cache_v1';
+  const CACHE_KEY = 'flip_cutout_cache_v2';
   const SIG_SVG = `<svg width="8" height="6" viewBox="0 0 12 9" fill="currentColor" style="opacity:.6;vertical-align:-0.5px;margin-right:1.5px;"><rect x="0" y="6" width="2" height="3" rx=".5"/><rect x="3.2" y="4" width="2" height="5" rx=".5"/><rect x="6.4" y="2" width="2" height="7" rx=".5"/><rect x="9.6" y="0" width="2" height="9" rx=".5"/></svg>`;
   const PHONE_ICO = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3.5"/><line x1="6" y1="11.5" x2="18" y2="11.5"/><rect x="8.2" y="4.8" width="7.6" height="4.8" rx="1"/><circle cx="12" cy="15.2" r="1.6"/></svg>`;
 
@@ -111,7 +115,7 @@
     } catch (_) {}
   };
 
-  let cachedKey = '', cachedCutout = '', rawReadyUrl = '', loadingImg = false, loadFailed = false, idbChecked = false;
+  let cachedKey = '', cachedCutout = '', rawReadyUrl = '', loadingImg = false, loadFailed = false, idbChecked = false, cutting = false;
 
   function ensureCfg() {
     const p = P(); if (!p) return null;
@@ -126,11 +130,10 @@
 
   const getSrcKey = cfg => cfg?.customImg
     ? `custom_${cfg.customImg.length}_${cfg.customImg.slice(-20)}`
-    : 'repo_flipphone';
+    : 'repo_flipphone_PNG';
 
-  /* 直接在已加载完成的 Image 上抠图，不再重复下载第 2 遍 */
   function cutoutFromImg(img) {
-    const maxW = 380;
+    const maxW = 360;
     const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
     const W = Math.max(1, Math.round(img.naturalWidth * scale));
     const H = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -180,40 +183,26 @@
     return cv.toDataURL('image/png');
   }
 
-  function loadAndCacheCutout(src, key) {
-    if (loadingImg) return;
-    loadingImg = true; loadFailed = false;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const tm = setTimeout(() => {
-      if (loadingImg && !rawReadyUrl) {
-        loadingImg = false; loadFailed = true;
-        refreshFlipsInPlace();
-      }
-    }, 9000);
-    img.onload = () => {
-      clearTimeout(tm);
-      rawReadyUrl = src;
+  function scheduleCutout(img, key) {
+    if (cutting || (cachedCutout && cachedKey === key)) return;
+    cutting = true;
+    setTimeout(() => {
       try {
         const out = cutoutFromImg(img);
         cachedKey = key; cachedCutout = out;
         idbSet(CACHE_KEY, { key, data: out });
-      } catch (_) {}
-      loadingImg = false;
-      refreshFlipsInPlace();
-    };
-    img.onerror = () => {
-      clearTimeout(tm);
-      loadingImg = false; loadFailed = true;
-      refreshFlipsInPlace();
-    };
-    img.src = src;
+        refreshFlipsInPlace();
+      } catch (_) {
+      } finally {
+        cutting = false;
+      }
+    }, 180);
   }
 
+  /* 去掉 crossOrigin 与过短超时，先秒出图，站稳后再悄悄抠白底并存本地 */
   function startResolveImage() {
     const cfg = ensureCfg(); if (!cfg || loadingImg) return;
     const key = getSrcKey(cfg);
-
     if (cachedCutout && cachedKey === key) return;
 
     if (!idbChecked) {
@@ -230,12 +219,19 @@
     }
 
     if (cfg.customImg) {
-      loadAndCacheCutout(cfg.customImg, key);
+      loadingImg = true; loadFailed = false;
+      const img = new Image();
+      img.onload = () => {
+        rawReadyUrl = cfg.customImg; loadingImg = false;
+        refreshFlipsInPlace();
+        if (cfg.cutout) scheduleCutout(img, key);
+      };
+      img.onerror = () => { loadingImg = false; loadFailed = true; refreshFlipsInPlace(); };
+      img.src = cfg.customImg;
       return;
     }
-    if (rawReadyUrl || loadFailed) return;
 
-    /* 只按顺序试仓库文件名，且直接复用同一个 Image 抠图存本地 */
+    if (rawReadyUrl || loadFailed) return;
     loadingImg = true;
     const tryIdx = i => {
       if (i >= CANDIDATES.length) {
@@ -245,21 +241,13 @@
       }
       const url = CANDIDATES[i];
       const img = new Image();
-      img.crossOrigin = 'anonymous';
-      const tm = setTimeout(() => { img.onload = img.onerror = null; tryIdx(i + 1); }, 6500);
       img.onload = () => {
-        clearTimeout(tm);
         if (img.naturalWidth <= 0) return tryIdx(i + 1);
-        rawReadyUrl = url;
-        try {
-          const out = cutoutFromImg(img);
-          cachedKey = key; cachedCutout = out;
-          idbSet(CACHE_KEY, { key, data: out });
-        } catch (_) {}
-        loadingImg = false;
+        rawReadyUrl = url; loadingImg = false;
         refreshFlipsInPlace();
+        if (cfg.cutout) scheduleCutout(img, key);
       };
-      img.onerror = () => { clearTimeout(tm); tryIdx(i + 1); };
+      img.onerror = () => tryIdx(i + 1);
       img.src = url;
     };
     tryIdx(0);
@@ -270,13 +258,12 @@
     const key = getSrcKey(cfg);
     const hasCut = !!(cachedCutout && cachedKey === key);
     const useCut = !!(cfg.cutout && hasCut);
-    const dispSrc = useCut ? cachedCutout : (cfg.customImg || rawReadyUrl || '');
+    const dispSrc = useCut ? cachedCutout : (cfg.customImg || rawReadyUrl || 'flipphone.PNG');
 
-    if (!dispSrc) {
-      startResolveImage();
-      return `<div class="pfp-empty gl">${PHONE_ICO}<b style="font-size:11px;">3D 翻盖机组件</b><span class="hint" style="font-size:9px;">${loadFailed ? '暂未读到图<br/>点「布置 → 编辑」选图' : '首次读取缓存中…'}</span></div>`;
+    if (loadFailed && !cfg.customImg && !rawReadyUrl && !hasCut) {
+      return `<div class="pfp-empty gl">${PHONE_ICO}<b style="font-size:11px;">3D 翻盖机组件</b><span class="hint" style="font-size:9px;">暂未读到图<br/>点「布置 → 编辑」选图</span></div>`;
     }
-    if (cfg.cutout && !hasCut) startResolveImage();
+    if (!hasCut && cfg.cutout) startResolveImage();
 
     const st = p.getSt(), ch = p.gCh();
     const recent = p.gCL(ch.id).filter(m => !m.sys && !m.recalled).slice(-1);
@@ -286,9 +273,9 @@
     const body = recent.length
       ? recent.map(m => {
           const tx = m.type === 'sticker' ? `[表情:${m.content}]` : m.type === 'voice' ? `[语音 ${m.duration || 3}"]` : m.type === 'image' ? '[图片]' : (m.content || '');
-          return `<div class="pfp-bb ${m.role === 'user' ? 'me' : 'ai'}">${esc(tx)}</div>`;
+          return `<div class="pfp-bb ${m.role === 'user' ? 'me' : 'ai'}"><span>${esc(tx)}</span></div>`;
         }).join('')
-      : `<div class="pfp-bb ai">${esc(ch.mood ? `状态：${ch.mood}` : '点此进入聊天')}</div>`;
+      : `<div class="pfp-bb ai"><span>${esc(ch.mood ? `状态：${ch.mood}` : '点此进入聊天')}</span></div>`;
     const rot = it.rot ? `transform:rotate(${it.rot}deg);` : '';
 
     return `<div class="pfp-wrap">

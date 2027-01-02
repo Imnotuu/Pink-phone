@@ -7,7 +7,7 @@
   stEl.textContent = `[data-cid^="ext_"] .grip{display:none!important;}.is-ed [data-cid^="ext_"]{cursor:grab;}`;
   document.head.appendChild(stEl);
 
-  const BASE_VER = '6.0.1';
+  const BASE_VER = '6.0.3';
   const OLD_POS_KEY = 'pink_extra_app_pos_v1';
   const OLD_GAME_KEY = 'pink_game_app_pos_v1';
   const INSTALLED_KEY = 'pink_store_installed_v1';
@@ -94,20 +94,19 @@
     document.querySelectorAll('#pager .pink-game-tile:not(.pink-ext-tile)').forEach(el => el.remove());
   }
 
-  let syncing = false, hooked = false;
-  function syncExtApps() {
+  let syncing = false, needRerender = false, syncTimer = null;
+  function syncExtApps(forceRedraw = false) {
     if (syncing) return;
     cleanLegacyGameTiles();
     const p = window.__PP__;
     if (!p) return;
-    if (!hooked && p.onHomeRender) { hooked = true; p.onHomeRender(syncExtApps); }
 
     const st = p.getSt();
     if (!st?.grid?.items) return;
     syncing = true;
     try {
       const hidden = st.extHidden || {};
-      let added = false;
+      let changed = false;
 
       registry.forEach(def => {
         if (p.regExtApp) p.regExtApp(def.id, def);
@@ -133,18 +132,25 @@
         }
         if (!placed) { st.grid.pageCount++; placed = { page: st.grid.pageCount - 1, col: 0, row: 0 }; }
         st.grid.items.push({ id: cid, type: 'ext', extId: def.id, page: placed.page, col: placed.col, row: placed.row, w: 1, h: 1, rot: 0 });
-        added = true;
+        changed = true;
       });
 
-      if (added) { syncing = false; p.save(); p.rHome(); }
-      else { p.rHome?.(); }
+      if (changed) p.save();
+      if (changed || forceRedraw || needRerender) {
+        needRerender = false;
+        p.rHome?.();
+      }
     } finally {
       syncing = false;
     }
   }
 
-  let syncTimer = null;
-  const scheduleSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(syncExtApps, 40); };
+  /* 合并防抖：一批模块加载完只重画 1 次桌面，杜绝纪念/日历闪动 */
+  const scheduleSync = () => {
+    needRerender = true;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncExtApps(false), 200);
+  };
 
   document.addEventListener('click', e => {
     if (!e.target?.closest?.('#sb-dl')) return;
@@ -161,7 +167,7 @@
     setTimeout(() => {
       const p = window.__PP__; if (!p) return;
       const st = p.getSt();
-      if (!st.grid.items.some(x => x.type === 'ext')) { st.extHidden = {}; p.save(); syncExtApps(); }
+      if (!st.grid.items.some(x => x.type === 'ext')) { st.extHidden = {}; p.save(); syncExtApps(true); }
     }, 80);
   });
 
@@ -196,13 +202,6 @@
     }, 30);
   });
 
-  const GAME_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8.5 10.2v3.6M6.7 12h3.6"/><circle cx="15.2" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12.9" r=".9" fill="currentColor" stroke="none"/></svg>`;
-  const mountGame = () => window.__PINK_HOME__.mountApp({
-    id: 'game', label: '游戏厅', svg: GAME_SVG, cls: 'pink-game-tile',
-    onOpen: () => window.openPinkArcade?.()
-  });
-
-  /* 真正并行加载 + 稳定版本号缓存：谁先下好谁先上，不再排队卡死 */
   function loadModule(src, cb, errCb) {
     if (loadedMods.has(src)) { if (cb) cb(); return; }
     const s = document.createElement('script');
@@ -212,6 +211,12 @@
     s.onerror = () => { if (errCb) errCb(); };
     document.body.appendChild(s);
   }
+
+  const GAME_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8.5 10.2v3.6M6.7 12h3.6"/><circle cx="15.2" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12.9" r=".9" fill="currentColor" stroke="none"/></svg>`;
+  const mountGame = () => window.__PINK_HOME__.mountApp({
+    id: 'game', label: '游戏厅', svg: GAME_SVG, cls: 'pink-game-tile',
+    onOpen: () => window.openPinkArcade?.()
+  });
 
   window.__PINK_HOME__ = {
     mountApp(def) {
@@ -245,7 +250,7 @@
             if (!sp) { st.grid.pageCount++; pg = st.grid.pageCount - 1; sp = { col: 0, row: 0 }; }
             st.grid.items.push({ id: 'a_' + nativeKey, type: 'app', appKey: nativeKey, page: pg, col: sp.col, row: sp.row, w: 1, h: 1, rot: 0 });
           }
-          p.save(); syncExtApps(); p.rHome(); resolve();
+          p.save(); syncExtApps(true); resolve();
         };
 
         if (modFile && !loadedMods.has(modFile)) loadModule(modFile, finish, reject);
@@ -269,10 +274,6 @@
       p.save(); p.rHome();
     }
   };
-
-  setTimeout(syncExtApps, 120);
-  setTimeout(syncExtApps, 500);
-  setTimeout(syncExtApps, 1200);
 
   const CORE_MODS = ['Widgets.js', 'Store.js', 'WeChat.js', 'He.js', 'Me.js', 'Link.js', 'Wb.js', 'Proactive.js'];
   const installedSet = new Set(getInstalled());
