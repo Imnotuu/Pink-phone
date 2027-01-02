@@ -8,32 +8,30 @@
 .pink-flip-tile .grip{z-index:16;}
 .pfp-wrap{
   width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-  position:relative;perspective:720px;user-select:none;-webkit-user-select:none;
+  position:relative;user-select:none;-webkit-user-select:none;
 }
 .pfp-stage{
   position:relative;display:inline-flex;align-items:center;justify-content:center;
   max-width:100%;max-height:100%;line-height:0;
-  transform-style:preserve-3d;
-  transition:transform .2s cubic-bezier(.22,.82,.28,1);
-  will-change:transform;
+  transition:transform .16s cubic-bezier(.22,.82,.28,1);
 }
 .pfp-stage.pfp-press{transform:scale(.945) translateY(2px)!important;}
 .pfp-img{
   display:block;max-width:100%;max-height:100%;width:auto;height:auto;
   object-fit:contain;pointer-events:none;
-  filter:drop-shadow(0 12px 20px rgba(34,38,52,.15)) drop-shadow(0 2px 4px rgba(34,38,52,.07));
+  filter:drop-shadow(0 8px 14px rgba(34,38,52,.13));
 }
-.pfp-img.pfp-raw{mix-blend-mode:multiply;filter:drop-shadow(0 10px 16px rgba(34,38,52,.09));}
+.pfp-img.pfp-raw{mix-blend-mode:multiply;filter:none;}
 .pfp-scr{
   position:absolute;overflow:hidden;border-radius:4px;
   display:flex;flex-direction:column;justify-content:space-between;
   padding:5% 6%;line-height:1.25;pointer-events:none;
-  background:linear-gradient(180deg,rgba(232,234,239,.88) 0%,rgba(222,224,231,.94) 100%);
+  background:linear-gradient(180deg,rgba(232,234,239,.9) 0%,rgba(222,224,231,.95) 100%);
   box-shadow:inset 0 1px 4px rgba(42,44,54,.14);
 }
 .pfp-glint{
   position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-  background:linear-gradient(132deg,rgba(255,255,255,.46) 0%,rgba(255,255,255,.08) 42%,transparent 60%,rgba(255,255,255,.16) 100%);
+  background:linear-gradient(132deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.06) 44%,transparent 62%,rgba(255,255,255,.14) 100%);
 }
 .pfp-bar{
   position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
@@ -55,7 +53,7 @@
   word-break:break-word;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   box-shadow:0 1px 2px rgba(0,0,0,.04);
 }
-.pfp-bb.ai{align-self:flex-start;background:rgba(255,255,255,.88);color:#232428;border-top-left-radius:2px;}
+.pfp-bb.ai{align-self:flex-start;background:rgba(255,255,255,.9);color:#232428;border-top-left-radius:2px;}
 .pfp-bb.me{align-self:flex-end;background:rgba(50,52,58,.86);color:#fff;border-top-right-radius:2px;}
 .pfp-ft{
   position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
@@ -80,15 +78,16 @@
   stEl.textContent = css;
   document.head.appendChild(stEl);
 
-  /* 默认屏幕坐标（已按你上传的银白珍珠翻盖机精确校准） */
   const DEF_BOX = { l: 30.8, t: 13.0, w: 37.6, h: 28.2, r: 6 };
-  const CANDIDATES = ['flipphone.png', 'flipphone.PNG', 'flipphone.jpg', 'flipphone.JPG', 'flipphone.jpeg'];
+  const CANDIDATES = ['flipphone.png', 'flipphone.PNG', 'flipphone.jpg', 'flipphone.JPG', 'flipphone.jpeg', 'flipphone.JPEG'];
   const SIG_SVG = `<svg width="9" height="7" viewBox="0 0 12 9" fill="currentColor" style="opacity:.65;vertical-align:-1px;margin-right:2px;"><rect x="0" y="6" width="2" height="3" rx=".5"/><rect x="3.2" y="4" width="2" height="5" rx=".5"/><rect x="6.4" y="2" width="2" height="7" rx=".5"/><rect x="9.6" y="0" width="2" height="9" rx=".5"/></svg>`;
   const PHONE_ICO = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3.5"/><line x1="6" y1="11.5" x2="18" y2="11.5"/><rect x="8.2" y="4.8" width="7.6" height="4.8" rx="1"/><circle cx="12" cy="15.2" r="1.6"/></svg>`;
 
   const cutoutCache = {};
+  const cutoutInFlight = new Set();
+  const cutoutFailed = new Set();
   let autoSrc = null, autoProbing = false, autoFailed = false;
-  let rendering = false, syncing = false;
+  let syncing = false, pgObserver = null, syncTimer = null;
 
   function ensureCfg() {
     const p = P(); if (!p) return null;
@@ -101,15 +100,15 @@
     return st.flipCfg;
   }
 
-  /* 边缘泛洪自动抠除纯白背景，完整保留珍珠白机壳与银色吊坠光泽 */
-  function makeCutout(src, cb) {
-    if (!src) return cb(null, false);
-    if (cutoutCache[src]) return cb(cutoutCache[src], true);
+  /* 只抠 1 次，缩放到 380px 宽，轻巧不卡 */
+  function makeCutout(src) {
+    if (!src || cutoutCache[src] || cutoutInFlight.has(src) || cutoutFailed.has(src)) return;
+    cutoutInFlight.add(src);
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
-        const maxW = 540;
+        const maxW = 380;
         const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
         const W = Math.max(1, Math.round(img.naturalWidth * scale));
         const H = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -118,29 +117,23 @@
         const ctx = cv.getContext('2d');
         ctx.drawImage(img, 0, 0, W, H);
         const imd = ctx.getImageData(0, 0, W, H);
-        const d = imd.data;
-        const n = W * H;
-        const vis = new Uint8Array(n);
-        const q = new Int32Array(n);
+        const d = imd.data, n = W * H;
+        const vis = new Uint8Array(n), q = new Int32Array(n);
         let hd = 0, tl = 0;
 
         const isBg = idx => {
           const o = idx * 4;
-          const r = d[o], g = d[o + 1], b = d[o + 2], a = d[o + 3];
-          if (a < 20) return true;
-          return r >= 242 && g >= 242 && b >= 242;
+          return d[o + 3] < 20 || (d[o] >= 242 && d[o + 1] >= 242 && d[o + 2] >= 242);
         };
         const push = (x, y) => {
           if (x < 0 || y < 0 || x >= W || y >= H) return;
           const idx = y * W + x;
           if (vis[idx] || !isBg(idx)) return;
-          vis[idx] = 1;
-          q[tl++] = idx;
+          vis[idx] = 1; q[tl++] = idx;
         };
 
         for (let x = 0; x < W; x++) { push(x, 0); push(x, H - 1); }
         for (let y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
-
         while (hd < tl) {
           const cur = q[hd++];
           d[cur * 4 + 3] = 0;
@@ -151,53 +144,53 @@
           if (cy + 1 < H) push(cx, cy + 1);
         }
 
-        /* 1px 柔和边缘羽化，消除银边锯齿 */
         for (let y = 1; y < H - 1; y++) {
           for (let x = 1; x < W - 1; x++) {
             const idx = y * W + x;
             if (vis[idx]) continue;
             const o = idx * 4;
-            const r = d[o], g = d[o + 1], b = d[o + 2];
-            if (r >= 226 && g >= 226 && b >= 226) {
-              if (vis[idx - 1] || vis[idx + 1] || vis[idx - W] || vis[idx + W]) {
-                d[o + 3] = Math.min(d[o + 3], Math.round((255 - Math.min(r, g, b)) * 6.5));
-              }
+            const mn = Math.min(d[o], d[o + 1], d[o + 2]);
+            if (mn >= 226 && (vis[idx - 1] || vis[idx + 1] || vis[idx - W] || vis[idx + W])) {
+              d[o + 3] = Math.min(d[o + 3], Math.round((255 - mn) * 6.5));
             }
           }
         }
         ctx.putImageData(imd, 0, 0);
-        const out = cv.toDataURL('image/png');
-        cutoutCache[src] = out;
-        cb(out, true);
+        cutoutCache[src] = cv.toDataURL('image/png');
+        cutoutInFlight.delete(src);
+        renderAllFlips(true);
       } catch (_) {
-        cb(src, false);
+        cutoutInFlight.delete(src);
+        cutoutFailed.add(src);
       }
     };
-    img.onerror = () => cb(src, false);
+    img.onerror = () => {
+      cutoutInFlight.delete(src);
+      cutoutFailed.add(src);
+    };
     img.src = src;
   }
 
+  /* 正常缓存探测仓库图，不加随机尾巴重复下载 */
   function probeAutoImg() {
     if (autoSrc || autoProbing || autoFailed) return;
     autoProbing = true;
     const tryIdx = i => {
       if (i >= CANDIDATES.length) {
-        autoProbing = false;
-        autoFailed = true;
-        renderAllFlips();
+        autoProbing = false; autoFailed = true;
+        renderAllFlips(true);
         return;
       }
       const url = CANDIDATES[i];
       const test = new Image();
       test.onload = () => {
         if (test.naturalWidth > 0) {
-          autoSrc = url;
-          autoProbing = false;
-          renderAllFlips();
+          autoSrc = url; autoProbing = false;
+          renderAllFlips(true);
         } else tryIdx(i + 1);
       };
       test.onerror = () => tryIdx(i + 1);
-      test.src = `${url}?t=${Date.now()}`;
+      test.src = url;
     };
     tryIdx(0);
   }
@@ -216,8 +209,7 @@
 
   function ensureDefaultFlipTile() {
     if (syncing) return;
-    const p = P();
-    const pg = document.getElementById('pager');
+    const p = P(), pg = document.getElementById('pager');
     if (!p || !pg || !pg.querySelector('.board[data-bd]')) return;
     const st = p.getSt();
     if (!st?.grid?.items || st.flipDismissed) return;
@@ -235,54 +227,39 @@
         placed = { page: st.grid.pageCount - 1, col: 1, row: 1, w: 2, h: 3 };
       }
       st.grid.items.push({ id: 'w_flip', type: 'flip', ...placed, rot: 0 });
-      p.save();
-      p.rHome();
+      p.save(); p.rHome();
     } finally {
       syncing = false;
     }
   }
 
-  function buildScreenHTML(it) {
-    const p = P(), st = p.getSt(), esc = p.esc;
-    const ch = p.gCh();
+  function getScreenMeta(it) {
+    const p = P(), st = p.getSt(), ch = p.gCh();
     const msgs = p.gCL(ch.id).filter(m => !m.sys && !m.recalled);
     const recent = msgs.slice(-2);
     const unread = +(st.unread?.chat || 0);
     const now = new Date();
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const previewBb = m => {
-      let tx = m.type === 'sticker' ? `[表情:${m.content}]` : m.type === 'voice' ? `[语音 ${m.duration || 3}"]` : m.type === 'image' ? '[图片]' : (m.content || '');
-      return `<div class="pfp-bb ${m.role === 'user' ? 'me' : 'ai'}">${esc(tx)}</div>`;
-    };
-    const body = recent.length
-      ? recent.map(previewBb).join('')
-      : `<div class="pfp-bb ai">${esc(ch.mood ? `状态：${ch.mood}` : '点此进入聊天')}</div>`;
-    const b = ensureCfg().box;
-    const rot = it.rot ? `transform:rotate(${it.rot}deg);` : '';
-
-    return `<div class="pfp-scr" style="left:${b.l}%;top:${b.t}%;width:${b.w}%;height:${b.h}%;border-radius:${b.r || 6}px;container-type:inline-size;${rot}">
-      <div class="pfp-bar">
-        <span class="pfp-name">${esc(ch.name)}</span>
-        <span>${SIG_SVG}${hhmm}</span>
-      </div>
-      <div class="pfp-msgs">${body}</div>
-      <div class="pfp-ft">
-        <span>点此直达微聊</span>
-        ${unread > 0 ? `<span class="pfp-dot">${unread > 99 ? '99' : unread}</span>` : `<span style="opacity:.6;">↗</span>`}
-      </div>
-      <div class="pfp-glint"></div>
-    </div>`;
+    const cfg = ensureCfg(), b = cfg.box;
+    const lastId = recent.map(m => `${m.id}:${m.content?.slice(0, 12) || ''}`).join('|');
+    const rawSrc = cfg.customImg || autoSrc || '';
+    const useCut = !!(rawSrc && cfg.cutout && cutoutCache[rawSrc]);
+    const sig = `${rawSrc ? (useCut ? 'C' : 'R') + rawSrc.length + rawSrc.slice(-16) : 'NONE'}|${ch.id}|${ch.mood || ''}|${lastId}|${unread}|${hhmm}|${b.l},${b.t},${b.w},${b.h}|${it.rot || 0}|${it.w}x${it.h}`;
+    return { ch, recent, unread, hhmm, cfg, b, rawSrc, useCut, sig };
   }
 
-  function renderFlipEl(el, it) {
-    const cfg = ensureCfg();
-    const p = P(); if (!cfg || !p) return;
+  function renderFlipEl(el, it, force) {
+    const p = P(), esc = p.esc;
     el.classList.add('pink-flip-tile');
     const inner = el.querySelector('.cv-inner');
     if (!inner) return;
 
-    const rawSrc = cfg.customImg || autoSrc;
-    if (!rawSrc) {
+    const meta = getScreenMeta(it);
+    const hasRendered = !!(inner.querySelector('.pfp-wrap') || inner.querySelector('.pfp-empty'));
+    if (!force && hasRendered && el.dataset.pfpSig === meta.sig) return;
+    el.dataset.pfpSig = meta.sig;
+
+    if (!meta.rawSrc) {
       probeAutoImg();
       inner.innerHTML = `<div class="pfp-empty gl">
         ${PHONE_ICO}
@@ -292,26 +269,35 @@
       return;
     }
 
-    const useCut = cfg.cutout && !!cutoutCache[rawSrc];
-    const dispSrc = useCut ? cutoutCache[rawSrc] : rawSrc;
+    const dispSrc = meta.useCut ? cutoutCache[meta.rawSrc] : meta.rawSrc;
     const rot = it.rot ? `transform:rotate(${it.rot}deg);` : '';
+    const body = meta.recent.length
+      ? meta.recent.map(m => {
+          const tx = m.type === 'sticker' ? `[表情:${m.content}]` : m.type === 'voice' ? `[语音 ${m.duration || 3}"]` : m.type === 'image' ? '[图片]' : (m.content || '');
+          return `<div class="pfp-bb ${m.role === 'user' ? 'me' : 'ai'}">${esc(tx)}</div>`;
+        }).join('')
+      : `<div class="pfp-bb ai">${esc(meta.ch.mood ? `状态：${meta.ch.mood}` : '点此进入聊天')}</div>`;
+    const b = meta.b;
+
     inner.innerHTML = `<div class="pfp-wrap">
-      <div class="pfp-stage" data-pfps="${p.esc(it.id)}" style="${rot}">
-        <img class="pfp-img ${useCut ? '' : 'pfp-raw'}" src="${p.esc(dispSrc)}" alt="" draggable="false"/>
-        ${buildScreenHTML(it)}
+      <div class="pfp-stage" data-pfps="${esc(it.id)}" style="${rot}">
+        <img class="pfp-img ${meta.useCut ? '' : 'pfp-raw'}" src="${esc(dispSrc)}" alt="" draggable="false"/>
+        <div class="pfp-scr" style="left:${b.l}%;top:${b.t}%;width:${b.w}%;height:${b.h}%;border-radius:${b.r || 6}px;container-type:inline-size;">
+          <div class="pfp-bar">
+            <span class="pfp-name">${esc(meta.ch.name)}</span>
+            <span>${SIG_SVG}${meta.hhmm}</span>
+          </div>
+          <div class="pfp-msgs">${body}</div>
+          <div class="pfp-ft">
+            <span>点此直达微聊</span>
+            ${meta.unread > 0 ? `<span class="pfp-dot">${meta.unread > 99 ? '99' : meta.unread}</span>` : `<span style="opacity:.6;">↗</span>`}
+          </div>
+          <div class="pfp-glint"></div>
+        </div>
       </div>
     </div>`;
 
-    if (cfg.cutout && !cutoutCache[rawSrc]) {
-      makeCutout(rawSrc, (out, ok) => {
-        if (!ok || !out || out === rawSrc) return;
-        const imgEl = inner.querySelector('.pfp-img');
-        if (imgEl) {
-          imgEl.src = out;
-          imgEl.classList.remove('pfp-raw');
-        }
-      });
-    }
+    if (meta.cfg.cutout && !meta.useCut) makeCutout(meta.rawSrc);
 
     if (el.classList.contains('sel') && document.getElementById('v-home')?.classList.contains('is-ed')) {
       const nm = document.getElementById('sel-nm');
@@ -323,26 +309,34 @@
     }
   }
 
-  function renderAllFlips() {
-    if (rendering) return;
+  function renderAllFlips(force = false) {
     const p = P(), pg = document.getElementById('pager');
     if (!p || !pg) return;
     const st = p.getSt();
     if (!st?.grid?.items) return;
-    rendering = true;
+
+    /* 修改 DOM 前先断开监听，改完再重新连上，彻底杜绝死循环 */
+    if (pgObserver) pgObserver.disconnect();
     try {
       st.grid.items.filter(x => x.type === 'flip').forEach(it => {
         const el = pg.querySelector(`.cv-it[data-cid="${CSS.escape(it.id)}"]`);
-        if (el) renderFlipEl(el, it);
+        if (el) renderFlipEl(el, it, force);
       });
     } finally {
-      rendering = false;
+      if (pgObserver) pgObserver.observe(pg, { childList: true, subtree: true });
     }
   }
 
-  /* 打开翻盖机编辑与屏幕位置微调弹窗 */
+  const scheduleSync = () => {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      ensureDefaultFlipTile();
+      renderAllFlips(false);
+    }, 60);
+  };
+
   function openFlipEdit(it) {
-    const p = P(), esc = p.esc, cfg = ensureCfg(), b = cfg.box;
+    const p = P(), cfg = ensureCfg(), b = cfg.box;
     p.oM('编辑 3D 翻盖机组件', `
       <div class="hint" style="margin-bottom:8px;">点翻盖机会直接进入<b>当前男主的聊天室</b>；在「布置」里拉右下角 ⌟ 可放大缩小。</div>
       <div class="btns" style="margin-bottom:8px;">
@@ -364,9 +358,9 @@
       </div>
     `);
 
-    const syncLive = () => { p.save(); renderAllFlips(); };
-    document.getElementById('pfp-pick').onclick = () => p.pImg(760, u => {
-      cfg.customImg = u; delete cutoutCache[u]; syncLive(); p.toast('已更换翻盖机皮肤');
+    const syncLive = () => { p.save(); renderAllFlips(true); };
+    document.getElementById('pfp-pick').onclick = () => p.pImg(600, u => {
+      cfg.customImg = u; delete cutoutCache[u]; cutoutFailed.delete(u); syncLive(); p.toast('已更换翻盖机皮肤');
     });
     const ri = document.getElementById('pfp-rstimg');
     if (ri) ri.onclick = () => { cfg.customImg = ''; autoFailed = false; autoSrc = null; syncLive(); p.cM(); openFlipEdit(it); };
@@ -390,42 +384,34 @@
       st.flipDismissed = true;
       p.save(); p.cM(); p.rHome();
     };
-    document.getElementById('pfp-ok').onclick = () => { p.save(); p.cM(); renderAllFlips(); };
+    document.getElementById('pfp-ok').onclick = () => { p.save(); p.cM(); renderAllFlips(true); };
   }
 
-  /* 轻柔 3D 倾斜交互 + 按下直达当前男主聊天室 */
+  /* 仅鼠标悬停时微倾，手机端滑动页面绝不卡顿 */
   document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
     const tile = e.target?.closest?.('#pager .pink-flip-tile');
     if (!tile || document.getElementById('v-home')?.classList.contains('is-ed')) return;
     const stage = tile.querySelector('.pfp-stage'); if (!stage) return;
     const r = tile.getBoundingClientRect();
     const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
     const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    stage.style.transform = `rotateY(${(dx * 7).toFixed(2)}deg) rotateX(${(-dy * 6).toFixed(2)}deg)`;
-  }, { passive: true });
-
-  document.addEventListener('pointerout', e => {
-    const tile = e.target?.closest?.('#pager .pink-flip-tile');
-    if (!tile) return;
-    const stage = tile.querySelector('.pfp-stage');
-    if (stage) stage.style.transform = '';
+    stage.style.transform = `perspective(720px) rotateY(${(dx * 6).toFixed(1)}deg) rotateX(${(-dy * 5).toFixed(1)}deg)`;
   }, { passive: true });
 
   document.addEventListener('click', e => {
     const p = P(); if (!p) return;
 
-    /* 点翻盖机 -> 直接进入当前男主的聊天室 */
     const tile = e.target?.closest?.('#pager .pink-flip-tile');
     if (tile && !document.getElementById('v-home')?.classList.contains('is-ed')) {
       e.stopImmediatePropagation(); e.preventDefault();
       const stage = tile.querySelector('.pfp-stage');
-      if (stage) { stage.classList.add('pfp-press'); setTimeout(() => stage.classList.remove('pfp-press'), 180); }
+      if (stage) { stage.classList.add('pfp-press'); setTimeout(() => stage.classList.remove('pfp-press'), 160); }
       const ch = p.gCh();
-      setTimeout(() => { if (ch) p.opRm(ch.id); else p.goV('chat'); }, 150);
+      setTimeout(() => { if (ch) p.opRm(ch.id); else p.goV('chat'); }, 130);
       return;
     }
 
-    /* 布置模式下点「编辑」 */
     if (e.target?.closest?.('#sb-ed')) {
       const selEl = document.querySelector('#pager .cv-it.sel.pink-flip-tile');
       if (selEl) {
@@ -435,17 +421,12 @@
       return;
     }
 
-    /* 布置模式下点「删除」记住不再自动补回 */
     if (e.target?.closest?.('#sb-dl')) {
       const selEl = document.querySelector('#pager .cv-it.sel.pink-flip-tile');
-      if (selEl) {
-        p.getSt().flipDismissed = true;
-        p.save();
-      }
+      if (selEl) { p.getSt().flipDismissed = true; p.save(); }
       return;
     }
 
-    /* 在「+组件」弹窗里加入 3D 翻盖机组件入口 */
     if (e.target?.closest?.('#b-add-it')) {
       setTimeout(() => {
         const mb = document.getElementById('mb'); if (!mb) return;
@@ -474,20 +455,16 @@
     }
   }, true);
 
-  /* 监听桌面重绘，即时刷新翻盖机画面与最新消息 */
   const pgEl = document.getElementById('pager');
   if (pgEl) {
-    new MutationObserver(() => {
-      ensureDefaultFlipTile();
-      renderAllFlips();
-    }).observe(pgEl, { childList: true, subtree: true });
+    pgObserver = new MutationObserver(scheduleSync);
+    pgObserver.observe(pgEl, { childList: true, subtree: true });
   }
 
-  /* 每 15 秒刷新一次小屏幕上的时间与未读消息 */
   setInterval(() => {
-    if (document.getElementById('v-home')?.classList.contains('on')) renderAllFlips();
+    if (document.getElementById('v-home')?.classList.contains('on')) renderAllFlips(false);
   }, 15000);
 
-  setTimeout(() => { ensureDefaultFlipTile(); renderAllFlips(); }, 260);
-  setTimeout(() => { ensureDefaultFlipTile(); renderAllFlips(); }, 950);
+  setTimeout(scheduleSync, 240);
+  setTimeout(scheduleSync, 900);
 })();
