@@ -184,4 +184,87 @@
   });
 
   const GAME_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8.5 10.2v3.6M6.7 12h3.6"/><circle cx="15.2" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12.9" r=".9" fill="currentColor" stroke="none"/></svg>`;
-  const mountGame = () => window
+  const mountGame = () => window.__PINK_HOME__.mountApp({
+    id: 'game', label: '游戏厅', svg: GAME_SVG, cls: 'pink-game-tile',
+    onOpen: () => window.openPinkArcade?.()
+  });
+
+  const bootVer = Date.now();
+  function loadModule(src, cb, errCb) {
+    if (loadedMods.has(src)) { if (cb) cb(); return; }
+    const s = document.createElement('script');
+    s.src = `${src}?v=${bootVer}`;
+    s.async = false;
+    s.onload = () => { loadedMods.add(src); cleanLegacyGameTiles(); scheduleSync(); if (cb) cb(); };
+    s.onerror = () => { if (errCb) errCb(); };
+    document.body.appendChild(s);
+  }
+
+  window.__PINK_HOME__ = {
+    mountApp(def) {
+      if (!def || !def.id || regMap[def.id]) return;
+      regMap[def.id] = def;
+      registry.push(def);
+      window.__PP__?.regExtApp?.(def.id, def);
+      scheduleSync();
+    },
+    openApp(id) {
+      if (regMap[id]?.onOpen) { regMap[id].onOpen(); return true; }
+      return false;
+    },
+    isInstalled,
+    getModVersion,
+    setModVersion,
+    installApp(id, modFile, ver) {
+      return new Promise((resolve, reject) => {
+        const p = window.__PP__; if (!p) return reject();
+        const st = p.getSt();
+        const arr = getInstalled();
+        if (!arr.includes(id)) { arr.push(id); setInstalled(arr); }
+        if (ver) setModVersion(id, ver);
+        if (st.extHidden) delete st.extHidden[id];
+
+        const finish = () => {
+          if (id === 'game') mountGame();
+          const nativeKey = id === 'music' ? 'music' : (id === 'weather' && !regMap.weather ? 'wx' : '');
+          if (nativeKey && !st.grid.items.some(x => x.type === 'app' && x.appKey === nativeKey)) {
+            let pg = getCurPg(), sp = freeSpot(pg, st.grid.items);
+            if (!sp) { st.grid.pageCount++; pg = st.grid.pageCount - 1; sp = { col: 0, row: 0 }; }
+            st.grid.items.push({ id: 'a_' + nativeKey, type: 'app', appKey: nativeKey, page: pg, col: sp.col, row: sp.row, w: 1, h: 1, rot: 0 });
+          }
+          p.save(); syncExtApps(); p.rHome(); resolve();
+        };
+
+        if (modFile && !loadedMods.has(modFile)) loadModule(modFile, finish, reject);
+        else finish();
+      });
+    },
+    uninstallApp(id) {
+      const p = window.__PP__; if (!p) return;
+      const st = p.getSt();
+      setInstalled(getInstalled().filter(x => x !== id));
+      st.extHidden = st.extHidden || {};
+      st.extHidden[id] = true;
+      const rmIds = new Set(['ext_' + id]);
+      if (id === 'music') rmIds.add('a_music');
+      if (id === 'weather') rmIds.add('a_wx');
+      st.grid.items = st.grid.items.filter(x => !rmIds.has(x.id));
+      const idx = registry.findIndex(d => d.id === id);
+      if (idx >= 0) registry.splice(idx, 1);
+      delete regMap[id];
+      p.unregExtApp?.(id);
+      p.save(); p.rHome();
+    }
+  };
+
+  setTimeout(syncExtApps, 120);
+  setTimeout(syncExtApps, 500);
+  setTimeout(syncExtApps, 1200);
+
+  const CORE_MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Proactive.js', 'Widgets.js', 'WeChat.js', 'Store.js'];
+  const installedSet = new Set(getInstalled());
+  if (installedSet.has('game')) mountGame();
+
+  CORE_MODS.forEach(src => loadModule(src));
+  OPT_MODS.forEach(o => { if (installedSet.has(o.id)) loadModule(o.mod); });
+})();
