@@ -237,7 +237,7 @@
   setTimeout(syncExtApps, 1200);
 
   /* 并行下载、按序执行，开屏期间即加载完毕，不闪白不闪便签 */
-  const MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Music.js', 'Weather.js', 'Calendar.js', 'Memorial.js', 'Proactive.js', 'Game.js', 'Widgets.js', 'WeChat.js'];
+  const MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Music.js', 'Weather.js', 'Calendar.js', 'Memorial.js', 'Proactive.js', 'Game.js', 'Widgets.js', 'WeChat.js', 'Clock.js'];
   const v = Date.now();
   MODS.forEach(src => {
     const s = document.createElement('script');
