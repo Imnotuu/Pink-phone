@@ -7,6 +7,7 @@
   stEl.textContent = `[data-cid^="ext_"] .grip{display:none!important;}.is-ed [data-cid^="ext_"]{cursor:grab;}`;
   document.head.appendChild(stEl);
 
+  const BASE_VER = '6.0.1';
   const OLD_POS_KEY = 'pink_extra_app_pos_v1';
   const OLD_GAME_KEY = 'pink_game_app_pos_v1';
   const INSTALLED_KEY = 'pink_store_installed_v1';
@@ -20,6 +21,12 @@
     { id: 'game', mod: 'Game.js' },
     { id: 'clock', mod: 'Clock.js' }
   ];
+  const FILE_ID_MAP = {
+    'He.js': 'he', 'Me.js': 'me', 'Link.js': 'link', 'Wb.js': 'wb',
+    'Proactive.js': 'proactive', 'Widgets.js': 'widgets', 'WeChat.js': 'wechat',
+    'Store.js': 'store', 'Music.js': 'music', 'Weather.js': 'weather',
+    'Calendar.js': 'calendar', 'Memorial.js': 'memorial', 'Game.js': 'game', 'Clock.js': 'clock'
+  };
 
   const registry = [];
   const regMap = {};
@@ -49,6 +56,11 @@
     try { localStorage.setItem(MOD_VERS_KEY, JSON.stringify(m)); } catch (_) {}
   };
   const getModVersion = id => getModVers()[id] || '';
+  const getScriptVer = src => {
+    const id = FILE_ID_MAP[src] || '';
+    const v = id ? getModVersion(id) : '';
+    return v ? `${BASE_VER}_${v}` : BASE_VER;
+  };
 
   const ov = (a, b) => a.page === b.page && a.id !== b.id &&
     !(a.col + a.w <= b.col || b.col + b.w <= a.col || a.row + a.h <= b.row || b.row + b.h <= a.row);
@@ -125,13 +137,14 @@
       });
 
       if (added) { syncing = false; p.save(); p.rHome(); }
+      else { p.rHome?.(); }
     } finally {
       syncing = false;
     }
   }
 
   let syncTimer = null;
-  const scheduleSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(syncExtApps, 16); };
+  const scheduleSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(syncExtApps, 40); };
 
   document.addEventListener('click', e => {
     if (!e.target?.closest?.('#sb-dl')) return;
@@ -189,12 +202,12 @@
     onOpen: () => window.openPinkArcade?.()
   });
 
-  const bootVer = Date.now();
+  /* 真正并行加载 + 稳定版本号缓存：谁先下好谁先上，不再排队卡死 */
   function loadModule(src, cb, errCb) {
     if (loadedMods.has(src)) { if (cb) cb(); return; }
     const s = document.createElement('script');
-    s.src = `${src}?v=${bootVer}`;
-    s.async = false;
+    s.src = `${src}?v=${encodeURIComponent(getScriptVer(src))}`;
+    s.async = true;
     s.onload = () => { loadedMods.add(src); cleanLegacyGameTiles(); scheduleSync(); if (cb) cb(); };
     s.onerror = () => { if (errCb) errCb(); };
     document.body.appendChild(s);
@@ -261,7 +274,7 @@
   setTimeout(syncExtApps, 500);
   setTimeout(syncExtApps, 1200);
 
-  const CORE_MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Proactive.js', 'Widgets.js', 'WeChat.js', 'Store.js'];
+  const CORE_MODS = ['Widgets.js', 'Store.js', 'WeChat.js', 'He.js', 'Me.js', 'Link.js', 'Wb.js', 'Proactive.js'];
   const installedSet = new Set(getInstalled());
   if (installedSet.has('game')) mountGame();
 

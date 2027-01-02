@@ -80,13 +80,38 @@
 
   const DEF_BOX = { l: 30.8, t: 13.0, w: 37.6, h: 28.2, r: 6 };
   const CANDIDATES = ['flipphone.PNG', 'flipphone.png', 'flipphone.jpg', 'flipphone.JPG', 'flipphone.jpeg'];
+  const CACHE_KEY = 'flip_cutout_cache_v1';
   const SIG_SVG = `<svg width="8" height="6" viewBox="0 0 12 9" fill="currentColor" style="opacity:.6;vertical-align:-0.5px;margin-right:1.5px;"><rect x="0" y="6" width="2" height="3" rx=".5"/><rect x="3.2" y="4" width="2" height="5" rx=".5"/><rect x="6.4" y="2" width="2" height="7" rx=".5"/><rect x="9.6" y="0" width="2" height="9" rx=".5"/></svg>`;
   const PHONE_ICO = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3.5"/><line x1="6" y1="11.5" x2="18" y2="11.5"/><rect x="8.2" y="4.8" width="7.6" height="4.8" rx="1"/><circle cx="12" cy="15.2" r="1.6"/></svg>`;
 
-  const cutoutCache = {};
-  const cutoutInFlight = new Set();
-  const cutoutFailed = new Set();
-  let autoSrc = null, autoProbing = false, autoFailed = false;
+  const openDB = () => new Promise((rs, rj) => {
+    const r = indexedDB.open('PinkMiniPhoneDB', 2);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+      if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio');
+    };
+    r.onsuccess = () => rs(r.result);
+    r.onerror = () => rj(r.error);
+  });
+  const idbGet = async k => {
+    try {
+      const d = await openDB();
+      return await new Promise(rs => {
+        const q = d.transaction('kv', 'readonly').objectStore('kv').get(k);
+        q.onsuccess = () => rs(q.result || null);
+        q.onerror = () => rs(null);
+      });
+    } catch (_) { return null; }
+  };
+  const idbSet = async (k, v) => {
+    try {
+      const d = await openDB();
+      d.transaction('kv', 'readwrite').objectStore('kv').put(v, k);
+    } catch (_) {}
+  };
+
+  let cachedKey = '', cachedCutout = '', rawReadyUrl = '', loadingImg = false, loadFailed = false, idbChecked = false;
 
   function ensureCfg() {
     const p = P(); if (!p) return null;
@@ -99,103 +124,159 @@
     return st.flipCfg;
   }
 
-  function makeCutout(src) {
-    if (!src || cutoutCache[src] || cutoutInFlight.has(src) || cutoutFailed.has(src)) return;
-    cutoutInFlight.add(src);
+  const getSrcKey = cfg => cfg?.customImg
+    ? `custom_${cfg.customImg.length}_${cfg.customImg.slice(-20)}`
+    : 'repo_flipphone';
+
+  /* 直接在已加载完成的 Image 上抠图，不再重复下载第 2 遍 */
+  function cutoutFromImg(img) {
+    const maxW = 380;
+    const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
+    const W = Math.max(1, Math.round(img.naturalWidth * scale));
+    const H = Math.max(1, Math.round(img.naturalHeight * scale));
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(img, 0, 0, W, H);
+    const imd = ctx.getImageData(0, 0, W, H);
+    const d = imd.data, n = W * H;
+    const vis = new Uint8Array(n), q = new Int32Array(n);
+    let hd = 0, tl = 0;
+
+    const isBg = idx => {
+      const o = idx * 4;
+      return d[o + 3] < 20 || (d[o] >= 242 && d[o + 1] >= 242 && d[o + 2] >= 242);
+    };
+    const push = (x, y) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const idx = y * W + x;
+      if (vis[idx] || !isBg(idx)) return;
+      vis[idx] = 1; q[tl++] = idx;
+    };
+
+    for (let x = 0; x < W; x++) { push(x, 0); push(x, H - 1); }
+    for (let y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
+    while (hd < tl) {
+      const cur = q[hd++];
+      d[cur * 4 + 3] = 0;
+      const cx = cur % W, cy = (cur / W) | 0;
+      if (cx > 0) push(cx - 1, cy);
+      if (cx + 1 < W) push(cx + 1, cy);
+      if (cy > 0) push(cx, cy - 1);
+      if (cy + 1 < H) push(cx, cy + 1);
+    }
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const idx = y * W + x;
+        if (vis[idx]) continue;
+        const o = idx * 4;
+        const mn = Math.min(d[o], d[o + 1], d[o + 2]);
+        if (mn >= 226 && (vis[idx - 1] || vis[idx + 1] || vis[idx - W] || vis[idx + W])) {
+          d[o + 3] = Math.min(d[o + 3], Math.round((255 - mn) * 6.5));
+        }
+      }
+    }
+    ctx.putImageData(imd, 0, 0);
+    return cv.toDataURL('image/png');
+  }
+
+  function loadAndCacheCutout(src, key) {
+    if (loadingImg) return;
+    loadingImg = true; loadFailed = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const maxW = 380;
-        const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
-        const W = Math.max(1, Math.round(img.naturalWidth * scale));
-        const H = Math.max(1, Math.round(img.naturalHeight * scale));
-        const cv = document.createElement('canvas');
-        cv.width = W; cv.height = H;
-        const ctx = cv.getContext('2d');
-        ctx.drawImage(img, 0, 0, W, H);
-        const imd = ctx.getImageData(0, 0, W, H);
-        const d = imd.data, n = W * H;
-        const vis = new Uint8Array(n), q = new Int32Array(n);
-        let hd = 0, tl = 0;
-
-        const isBg = idx => {
-          const o = idx * 4;
-          return d[o + 3] < 20 || (d[o] >= 242 && d[o + 1] >= 242 && d[o + 2] >= 242);
-        };
-        const push = (x, y) => {
-          if (x < 0 || y < 0 || x >= W || y >= H) return;
-          const idx = y * W + x;
-          if (vis[idx] || !isBg(idx)) return;
-          vis[idx] = 1; q[tl++] = idx;
-        };
-
-        for (let x = 0; x < W; x++) { push(x, 0); push(x, H - 1); }
-        for (let y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
-        while (hd < tl) {
-          const cur = q[hd++];
-          d[cur * 4 + 3] = 0;
-          const cx = cur % W, cy = (cur / W) | 0;
-          if (cx > 0) push(cx - 1, cy);
-          if (cx + 1 < W) push(cx + 1, cy);
-          if (cy > 0) push(cx, cy - 1);
-          if (cy + 1 < H) push(cx, cy + 1);
-        }
-
-        for (let y = 1; y < H - 1; y++) {
-          for (let x = 1; x < W - 1; x++) {
-            const idx = y * W + x;
-            if (vis[idx]) continue;
-            const o = idx * 4;
-            const mn = Math.min(d[o], d[o + 1], d[o + 2]);
-            if (mn >= 226 && (vis[idx - 1] || vis[idx + 1] || vis[idx - W] || vis[idx + W])) {
-              d[o + 3] = Math.min(d[o + 3], Math.round((255 - mn) * 6.5));
-            }
-          }
-        }
-        ctx.putImageData(imd, 0, 0);
-        cutoutCache[src] = cv.toDataURL('image/png');
-        cutoutInFlight.delete(src);
+    const tm = setTimeout(() => {
+      if (loadingImg && !rawReadyUrl) {
+        loadingImg = false; loadFailed = true;
         refreshFlipsInPlace();
-      } catch (_) {
-        cutoutInFlight.delete(src);
-        cutoutFailed.add(src);
       }
+    }, 9000);
+    img.onload = () => {
+      clearTimeout(tm);
+      rawReadyUrl = src;
+      try {
+        const out = cutoutFromImg(img);
+        cachedKey = key; cachedCutout = out;
+        idbSet(CACHE_KEY, { key, data: out });
+      } catch (_) {}
+      loadingImg = false;
+      refreshFlipsInPlace();
     };
     img.onerror = () => {
-      cutoutInFlight.delete(src);
-      cutoutFailed.add(src);
+      clearTimeout(tm);
+      loadingImg = false; loadFailed = true;
+      refreshFlipsInPlace();
     };
     img.src = src;
   }
 
-  function probeAutoImg() {
-    if (autoSrc || autoProbing || autoFailed) return;
-    autoProbing = true;
+  function startResolveImage() {
+    const cfg = ensureCfg(); if (!cfg || loadingImg) return;
+    const key = getSrcKey(cfg);
+
+    if (cachedCutout && cachedKey === key) return;
+
+    if (!idbChecked) {
+      idbChecked = true;
+      idbGet(CACHE_KEY).then(saved => {
+        if (saved?.key === key && saved?.data) {
+          cachedKey = saved.key; cachedCutout = saved.data;
+          refreshFlipsInPlace();
+        } else {
+          startResolveImage();
+        }
+      });
+      return;
+    }
+
+    if (cfg.customImg) {
+      loadAndCacheCutout(cfg.customImg, key);
+      return;
+    }
+    if (rawReadyUrl || loadFailed) return;
+
+    /* 只按顺序试仓库文件名，且直接复用同一个 Image 抠图存本地 */
+    loadingImg = true;
     const tryIdx = i => {
-      if (i >= CANDIDATES.length) { autoProbing = false; autoFailed = true; return; }
+      if (i >= CANDIDATES.length) {
+        loadingImg = false; loadFailed = true;
+        refreshFlipsInPlace();
+        return;
+      }
       const url = CANDIDATES[i];
-      const test = new Image();
-      test.onload = () => {
-        if (test.naturalWidth > 0) { autoSrc = url; autoProbing = false; refreshFlipsInPlace(); }
-        else tryIdx(i + 1);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const tm = setTimeout(() => { img.onload = img.onerror = null; tryIdx(i + 1); }, 6500);
+      img.onload = () => {
+        clearTimeout(tm);
+        if (img.naturalWidth <= 0) return tryIdx(i + 1);
+        rawReadyUrl = url;
+        try {
+          const out = cutoutFromImg(img);
+          cachedKey = key; cachedCutout = out;
+          idbSet(CACHE_KEY, { key, data: out });
+        } catch (_) {}
+        loadingImg = false;
+        refreshFlipsInPlace();
       };
-      test.onerror = () => tryIdx(i + 1);
-      test.src = url;
+      img.onerror = () => { clearTimeout(tm); tryIdx(i + 1); };
+      img.src = url;
     };
     tryIdx(0);
   }
 
   function renderFlipHTML(it) {
     const p = P(), esc = p.esc, cfg = ensureCfg(), b = cfg.box;
-    const rawSrc = cfg.customImg || autoSrc || '';
-    if (!rawSrc) {
-      probeAutoImg();
-      return `<div class="pfp-empty gl">${PHONE_ICO}<b style="font-size:11px;">3D 翻盖机组件</b><span class="hint" style="font-size:9px;">正在读取翻盖机图<br/>或在「布置 → 编辑」选图</span></div>`;
+    const key = getSrcKey(cfg);
+    const hasCut = !!(cachedCutout && cachedKey === key);
+    const useCut = !!(cfg.cutout && hasCut);
+    const dispSrc = useCut ? cachedCutout : (cfg.customImg || rawReadyUrl || '');
+
+    if (!dispSrc) {
+      startResolveImage();
+      return `<div class="pfp-empty gl">${PHONE_ICO}<b style="font-size:11px;">3D 翻盖机组件</b><span class="hint" style="font-size:9px;">${loadFailed ? '暂未读到图<br/>点「布置 → 编辑」选图' : '首次读取缓存中…'}</span></div>`;
     }
-    const useCut = !!(cfg.cutout && cutoutCache[rawSrc]);
-    const dispSrc = useCut ? cutoutCache[rawSrc] : rawSrc;
-    if (cfg.cutout && !useCut) makeCutout(rawSrc);
+    if (cfg.cutout && !hasCut) startResolveImage();
 
     const st = p.getSt(), ch = p.gCh();
     const recent = p.gCL(ch.id).filter(m => !m.sys && !m.recalled).slice(-1);
@@ -279,11 +360,17 @@
     `);
 
     const syncLive = () => { p.save(); refreshFlipsInPlace(); };
-    document.getElementById('pfp-pick').onclick = () => p.pImg(600, u => {
-      cfg.customImg = u; delete cutoutCache[u]; cutoutFailed.delete(u); syncLive(); p.toast('已更换翻盖机皮肤');
+    document.getElementById('pfp-pick').onclick = () => p.pImg(560, u => {
+      cfg.customImg = u; cachedKey = ''; cachedCutout = ''; loadFailed = false;
+      idbSet(CACHE_KEY, null);
+      syncLive(); startResolveImage(); p.toast('已更换翻盖机皮肤并缓存');
     });
     const ri = document.getElementById('pfp-rstimg');
-    if (ri) ri.onclick = () => { cfg.customImg = ''; autoFailed = false; autoSrc = null; syncLive(); p.cM(); openFlipEdit(it); };
+    if (ri) ri.onclick = () => {
+      cfg.customImg = ''; cachedKey = ''; cachedCutout = ''; rawReadyUrl = ''; loadFailed = false;
+      idbSet(CACHE_KEY, null);
+      syncLive(); startResolveImage(); p.cM(); openFlipEdit(it);
+    };
     document.getElementById('pfp-cut').onclick = e => {
       e.currentTarget.classList.toggle('on');
       cfg.cutout = e.currentTarget.classList.contains('on');
@@ -324,8 +411,9 @@
     });
 
     const st = p.getSt();
+    startResolveImage();
     if (!st.flipDismissed && !st.grid.items.some(x => x.type === 'flip')) addFlipTile();
-    else p.rHome();
+    else refreshFlipsInPlace();
     return true;
   }
 
