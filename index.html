@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="apple-mobile-web-app-title" content="粉霧小手機"/>
 <meta name="theme-color" id="meta-tc" content="#EDEBF1"/>
+<link rel="preload" as="image" href="splash.gif.GIF" fetchpriority="high"/>
 <link rel="apple-touch-icon" sizes="180x180" href="icon.png.jpg"/>
 <link rel="icon" type="image/jpeg" href="icon.png.jpg"/>
 <title>粉霧小手機 v5.8</title>
@@ -193,7 +194,7 @@ html.is-pwa .stage{height:100lvh;min-height:100lvh;}
     <i style="left:18%;top:48%;width:2px;height:2px;animation-delay:1.5s"></i>
   </div>
   <div class="sp-glow"></div>
-  <img class="sp-gif" id="sp-gif" src="splash.gif.GIF" alt="" decoding="sync" fetchpriority="high"/>
+  <img class="sp-gif" id="sp-gif" src="splash.gif.GIF" alt="" fetchpriority="high"/>
   <div class="sp-cap" id="sp-cap">Y1Y1</div>
   <button type="button" class="sp-skip" id="sp-skip">跳过</button>
 </div>
@@ -322,29 +323,32 @@ const snapTop=()=>{if(isTyp())return;if(window.scrollY||window.scrollX)window.sc
 const schSnap=()=>{setTimeout(snapTop,80);setTimeout(snapTop,260);setTimeout(snapTop,520);};
 document.addEventListener('focusout',schSnap,true);window.addEventListener('scroll',()=>{if(!isTyp()&&(window.scrollY||window.scrollX))window.scrollTo(0,0);},{passive:true});window.addEventListener('pageshow',schSnap);window.addEventListener('orientationchange',schSnap);
 
-/* ===== 原生零闪烁开屏控制器（唯一节点，播放期间不抢底色） ===== */
+/* ===== 原生零闪烁开屏控制器（让动图先抢到网速露脸，再加载扩展模块） ===== */
 const SP_KEY='pink_splash_cfg_v3',SP_OFF='ps_off',SEC_KEY='pink_sec_v1';
 let spCfg={enabled:true,bg:'light',duration:2.8,caption:'Y1Y1'};
 const saveSp=()=>{try{localStorage.setItem(SP_KEY,JSON.stringify(spCfg));localStorage.setItem(SP_OFF,'0');}catch(_){}};
 try{localStorage.setItem(SP_OFF,'0');}catch(_){}
-let _spOn=true,_spTm=null,_pendTC=null;
+let _spOn=true,_spTm=null,_pendTC=null,_pb=false;
+const bootPatch=()=>{if(_pb)return;_pb=true;const s=document.createElement('script');s.src='patch.js?v='+Date.now();document.body.appendChild(s);};
 const applyTC=c=>{document.getElementById('meta-tc')?.setAttribute('content',c);document.documentElement.style.background=c;document.body.style.background=c;$('.stage').style.background=c;$('#ph').style.background=c;};
 const spEl=$('#splash'),spGif=$('#sp-gif'),spCap=$('#sp-cap'),spSkip=$('#sp-skip');
 const spFallback=()=>{if(spEl.querySelector('.sp-ori'))return;spGif.style.display='none';const w=document.createElement('div');w.className='sp-ori';w.innerHTML=`<svg width="168" height="168" viewBox="0 0 184 184" fill="none"><g class="sp-arc-a"><circle cx="92" cy="92" r="64" stroke="rgba(255,182,212,.45)" stroke-width="1.2" stroke-dasharray="110 292" stroke-linecap="round"/><circle cx="92" cy="92" r="64" stroke="rgba(255,214,230,.88)" stroke-width="1.5" stroke-dasharray="48 354" stroke-dashoffset="180" stroke-linecap="round"/></g><g class="sp-arc-b"><circle cx="92" cy="92" r="46" stroke="rgba(255,214,230,.88)" stroke-width="1.1" stroke-dasharray="62 228" stroke-linecap="round"/></g><path fill="#FFD6E6" d="M92 68 L95.5 88.5 L116 92 L95.5 95.5 L92 116 L88.5 95.5 L68 92 L88.5 88.5 Z"/></svg>`;spEl.insertBefore(w,spCap);};
-const closeSp=()=>{clearTimeout(_spTm);if(!_spOn)return;_spOn=false;document.documentElement.classList.remove('sp-bg-star','sp-bg-aurora','sp-bg-glass','sp-bg-light');document.documentElement.classList.add('sp-off');if(_pendTC)applyTC(_pendTC);spEl.classList.add('sp-fade');setTimeout(()=>{spEl.classList.add('sp-hide');spEl.classList.remove('sp-fade');snapTop();},460);};
+const closeSp=()=>{clearTimeout(_spTm);bootPatch();if(!_spOn)return;_spOn=false;document.documentElement.classList.remove('sp-bg-star','sp-bg-aurora','sp-bg-glass','sp-bg-light');document.documentElement.classList.add('sp-off');if(_pendTC)applyTC(_pendTC);spEl.classList.add('sp-fade');setTimeout(()=>{spEl.classList.add('sp-hide');spEl.classList.remove('sp-fade');snapTop();},460);};
 const runSp=(preview=false)=>{
   clearTimeout(_spTm);
-  const bg=spCfg.bg||'star',ms=Math.max(1600,Math.min(6000,Math.round((+spCfg.duration||2.8)*1000)));
+  const bg=spCfg.bg||'light',ms=Math.max(1600,Math.min(6000,Math.round((+spCfg.duration||2.8)*1000)));
   spEl.className='bg-'+bg;spEl.classList.remove('sp-hide','sp-fade');
   spCap.textContent=(spCfg.caption||'').trim();spCap.style.display=spCap.textContent?'block':'none';
   if(preview){_spOn=true;document.documentElement.classList.remove('sp-off');}
   let armed=false,tried2=false;
   const arm=d=>{clearTimeout(_spTm);_spTm=setTimeout(closeSp,d);};
-  spGif.onload=()=>{if(spGif.naturalWidth>0&&!armed){armed=true;arm(ms);}};
-  spGif.onerror=()=>{if(!tried2){tried2=true;spGif.src='splash.gif';}else{spFallback();if(!armed){armed=true;arm(ms);}}};
-  if(spGif.complete&&spGif.naturalWidth>0){armed=true;arm(ms);}else arm(Math.max(ms+2200,5600));
+  const onOk=()=>{if(!armed){armed=true;bootPatch();arm(ms);}};
+  spGif.onload=()=>{if(spGif.naturalWidth>0)onOk();};
+  spGif.onerror=()=>{if(!tried2){tried2=true;spGif.src='splash.gif';}else{spFallback();onOk();}};
+  if(spGif.complete){if(spGif.naturalWidth>0)onOk();else spGif.onerror();}
+  else{setTimeout(bootPatch,900);arm(Math.max(ms+4200,8000));}
 };
-if(_spOn)runSp(false);
+if(_spOn)runSp(false);else bootPatch();
 
 let _db=null;const oDB=()=>_db||(_db=new Promise((rs,rj)=>{const r=indexedDB.open('PinkMiniPhoneDB',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('audio'))d.createObjectStore('audio');};r.onsuccess=()=>rs(r.result);r.onerror=()=>rj(r.error);}));
 const iG=async(s,k)=>{const d=await oDB();return new Promise((rs,rj)=>{const r=d.transaction(s,'readonly').objectStore(s).get(k);r.onsuccess=()=>rs(r.result);r.onerror=()=>rj(r.error);});};
@@ -700,6 +704,5 @@ window.__PP__={getSt:()=>st,setSt:v=>{st=v;},save,toast,esc,uid,pImg,td,fT,avH,r
 (async()=>{await loadSt();await loadFont();apG();rHome();setInterval(upCk,15000);if(isLkArm())showLk();})();
 })();
 </script>
-<script>(()=>{const s=document.createElement('script');s.src='patch.js?v='+Date.now();document.body.appendChild(s);})();</script>
 </body>
 </html>
