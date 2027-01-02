@@ -7,7 +7,7 @@
   stEl.textContent = `[data-cid^="ext_"] .grip{display:none!important;}.is-ed [data-cid^="ext_"]{cursor:grab;}`;
   document.head.appendChild(stEl);
 
-  const BASE_VER = '6.1.0';
+  const BASE_VER = '6.1.1';
   const OLD_POS_KEY = 'pink_extra_app_pos_v1';
   const OLD_GAME_KEY = 'pink_game_app_pos_v1';
   const INSTALLED_KEY = 'pink_store_installed_v1';
@@ -76,8 +76,7 @@
   };
 
   const getCurPg = () => {
-    const dots = Array.from(document.querySelectorAll('#p-dots .p-dot'));
-    const idx = dots.findIndex(d => d.classList.contains('on'));
+    const idx = Array.from(document.querySelectorAll('#p-dots .p-dot')).findIndex(d => d.classList.contains('on'));
     return idx >= 0 ? idx : 0;
   };
 
@@ -95,7 +94,21 @@
     document.querySelectorAll('#pager .pink-game-tile:not(.pink-ext-tile)').forEach(el => el.remove());
   }
 
-  let syncing = false;
+  function fillTilesCompat() {
+    const p = window.__PP__, pg = document.getElementById('pager');
+    if (!p || !pg) return;
+    registry.forEach(def => {
+      const tile = pg.querySelector(`.cv-it[data-cid="ext_${def.id}"]`);
+      if (!tile) return;
+      tile.classList.add('pink-ext-tile', def.cls || '');
+      const inner = tile.querySelector('.cv-inner');
+      if (inner && !inner.querySelector('.cv-app')) {
+        inner.innerHTML = `<div class="cv-app"><div class="a-box">${def.svg}</div><span>${p.esc(def.label)}</span></div>`;
+      }
+    });
+  }
+
+  let syncing = false, needRedraw = false, syncTimer = null;
   function syncExtApps(forceRedraw = false) {
     if (syncing) return;
     cleanLegacyGameTiles();
@@ -109,7 +122,6 @@
       const hidden = st.extHidden || {};
       let changed = false;
 
-      /* 清除已退役翻盖机与重复 ext 项 */
       const beforeLen = st.grid.items.length;
       const seenExt = new Set();
       st.grid.items = st.grid.items.filter(x => {
@@ -149,4 +161,168 @@
         changed = true;
       });
 
-      const hasBlankWait = !!document.
+      if (changed) p.save();
+      if (changed || forceRedraw || needRedraw) {
+        needRedraw = false;
+        p.rHome?.();
+      }
+      fillTilesCompat();
+    } finally {
+      syncing = false;
+    }
+  }
+
+  const scheduleSync = () => {
+    needRedraw = true;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncExtApps(false), 160);
+  };
+
+  document.addEventListener('click', e => {
+    const tile = e.target?.closest?.('#pager .pink-ext-tile');
+    if (!tile || document.getElementById('v-home')?.classList.contains('is-ed')) return;
+    const extId = tile.dataset.cid?.replace(/^ext_/, '');
+    const def = regMap[extId];
+    if (def?.onOpen) { e.stopImmediatePropagation(); e.preventDefault(); def.onOpen(); }
+  }, true);
+
+  document.addEventListener('click', e => {
+    if (!e.target?.closest?.('#sb-dl')) return;
+    const selEl = document.querySelector('#pager .cv-it.sel.pink-ext-tile');
+    const extId = selEl?.dataset.cid?.replace(/^ext_/, ''), p = window.__PP__;
+    if (p && extId) {
+      const st = p.getSt(); st.extHidden = st.extHidden || {}; st.extHidden[extId] = true; p.save();
+    }
+  }, true);
+
+  document.addEventListener('click', e => {
+    if (!e.target?.closest?.('#b-rst-ly')) return;
+    setTimeout(() => {
+      const p = window.__PP__; if (!p) return;
+      const st = p.getSt();
+      if (!st.grid.items.some(x => x.type === 'ext')) { st.extHidden = {}; p.save(); syncExtApps(true); }
+    }, 80);
+  });
+
+  document.addEventListener('click', e => {
+    if (!e.target?.closest?.('#b-add-it')) return;
+    setTimeout(() => {
+      const p = window.__PP__, mb = document.getElementById('mb'); if (!p || !mb) return;
+      const st = p.getSt();
+      const missing = registry.filter(d => !st.grid.items.some(x => x.id === 'ext_' + d.id));
+      if (!missing.length) return;
+      let wrap = mb.querySelector('.ext-restore-wrap');
+      if (!wrap) {
+        if (!mb.querySelector('[data-ra]')) {
+          const sep = document.createElement('div'); sep.className = 'sep'; mb.appendChild(sep);
+          const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = '已收起的 App'; mb.appendChild(lbl);
+        }
+        wrap = document.createElement('div');
+        wrap.className = 'ext-restore-wrap';
+        wrap.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;';
+        mb.appendChild(wrap);
+      }
+      wrap.innerHTML = missing.map(d => `<button class="btn sm dk" data-rext="${p.esc(d.id)}">+ ${p.esc(d.label)}</button>`).join('');
+      wrap.querySelectorAll('[data-rext]').forEach(btn => btn.onclick = () => {
+        const def = regMap[btn.dataset.rext]; if (!def) return;
+        if (st.extHidden) delete st.extHidden[def.id];
+        let pg = getCurPg(), sp = freeSpot(pg, st.grid.items);
+        if (!sp) { st.grid.pageCount++; pg = st.grid.pageCount - 1; sp = { col: 0, row: 0 }; }
+        st.grid.items.push({ id: 'ext_' + def.id, type: 'ext', extId: def.id, page: pg, col: sp.col, row: sp.row, w: 1, h: 1, rot: 0 });
+        p.save(); p.cM(); p.rHome();
+      });
+    }, 30);
+  });
+
+  function loadModule(src, cb, errCb) {
+    if (loadedMods.has(src)) { cb?.(); return Promise.resolve(true); }
+    return new Promise(resolve => {
+      let done = false;
+      const fin = ok => {
+        if (done) return; done = true;
+        if (ok) { loadedMods.add(src); cleanLegacyGameTiles(); cb?.(); }
+        else errCb?.();
+        resolve(ok);
+      };
+      const s = document.createElement('script');
+      s.src = `${src}?v=${encodeURIComponent(getScriptVer(src))}`;
+      s.async = true;
+      s.onload = () => fin(true);
+      s.onerror = () => fin(false);
+      setTimeout(() => fin(false), 10000);
+      document.body.appendChild(s);
+    });
+  }
+
+  const GAME_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8.5 10.2v3.6M6.7 12h3.6"/><circle cx="15.2" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12.9" r=".9" fill="currentColor" stroke="none"/></svg>`;
+  const mountGame = () => window.__PINK_HOME__.mountApp({
+    id: 'game', label: '游戏厅', svg: GAME_SVG, cls: 'pink-game-tile',
+    onOpen: () => window.openPinkArcade?.()
+  });
+
+  window.__PINK_HOME__ = {
+    mountApp(def) {
+      if (!def || !def.id || regMap[def.id]) return;
+      regMap[def.id] = def;
+      registry.push(def);
+      window.__PP__?.regExtApp?.(def.id, def);
+      scheduleSync();
+    },
+    openApp(id) {
+      if (regMap[id]?.onOpen) { regMap[id].onOpen(); return true; }
+      return false;
+    },
+    isInstalled,
+    getModVersion,
+    setModVersion,
+    installApp(id, modFile, ver) {
+      return new Promise((resolve, reject) => {
+        const p = window.__PP__; if (!p) return reject();
+        const st = p.getSt();
+        const arr = getInstalled();
+        if (!arr.includes(id)) { arr.push(id); setInstalled(arr); }
+        if (ver) setModVersion(id, ver);
+        if (st.extHidden) delete st.extHidden[id];
+
+        const finish = () => {
+          if (id === 'game') mountGame();
+          const nativeKey = id === 'music' ? 'music' : (id === 'weather' && !regMap.weather ? 'wx' : '');
+          if (nativeKey && !st.grid.items.some(x => x.type === 'app' && x.appKey === nativeKey)) {
+            let pg = getCurPg(), sp = freeSpot(pg, st.grid.items);
+            if (!sp) { st.grid.pageCount++; pg = st.grid.pageCount - 1; sp = { col: 0, row: 0 }; }
+            st.grid.items.push({ id: 'a_' + nativeKey, type: 'app', appKey: nativeKey, page: pg, col: sp.col, row: sp.row, w: 1, h: 1, rot: 0 });
+          }
+          p.save(); syncExtApps(true); resolve();
+        };
+
+        if (modFile && !loadedMods.has(modFile)) loadModule(modFile, finish, reject);
+        else finish();
+      });
+    },
+    uninstallApp(id) {
+      const p = window.__PP__; if (!p) return;
+      const st = p.getSt();
+      setInstalled(getInstalled().filter(x => x !== id));
+      st.extHidden = st.extHidden || {};
+      st.extHidden[id] = true;
+      const rmIds = new Set(['ext_' + id]);
+      if (id === 'music') rmIds.add('a_music');
+      if (id === 'weather') rmIds.add('a_wx');
+      st.grid.items = st.grid.items.filter(x => !rmIds.has(x.id));
+      const idx = registry.findIndex(d => d.id === id);
+      if (idx >= 0) registry.splice(idx, 1);
+      delete regMap[id];
+      p.unregExtApp?.(id);
+      p.save(); p.rHome();
+    }
+  };
+
+  const installedSet = new Set(getInstalled());
+  if (installedSet.has('game')) mountGame();
+
+  const tasks = [
+    ...CORE_MODS.map(src => loadModule(src)),
+    ...OPT_MODS.filter(o => installedSet.has(o.id)).map(o => loadModule(o.mod))
+  ];
+  Promise.all(tasks).then(() => syncExtApps(true));
+})();
