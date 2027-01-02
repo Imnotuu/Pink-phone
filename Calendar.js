@@ -43,12 +43,12 @@
     document.querySelectorAll('#pager [data-cid="a_pr"]').forEach(tile => {
       const sp = tile.querySelector('.cv-app span'), box = tile.querySelector('.a-box');
       if (sp && sp.textContent !== '日历') sp.textContent = '日历';
-      if (box && !box.dataset.calIco) { box.dataset.calIco = '1'; box.innerHTML = CAL_SVG; }
+      if (box && box.dataset.calIco !== '1') { box.dataset.calIco = '1'; box.innerHTML = CAL_SVG; }
       if (tile.classList.contains('sel') && document.getElementById('v-home')?.classList.contains('is-ed')) {
-        const nm = document.getElementById('sel-nm'); if (nm) nm.textContent = '日历';
+        const nm = document.getElementById('sel-nm'); if (nm && nm.textContent !== '日历') nm.textContent = '日历';
       }
     });
-    const ra = document.querySelector('#mb [data-ra="pr"]'); if (ra) ra.textContent = '+ 日历';
+    const ra = document.querySelector('#mb [data-ra="pr"]'); if (ra && ra.textContent !== '+ 日历') ra.textContent = '+ 日历';
   }
 
   function buildShell() {
@@ -188,8 +188,17 @@
       if (vPr.classList.contains('on')) { openDate = null; buildShell(); render(); }
     }).observe(vPr, { attributes: true, attributeFilter: ['class'] });
   }
-  const pgEl = document.getElementById('pager');
-  if (pgEl) new MutationObserver(() => setTimeout(patchHomeTile, 0)).observe(pgEl, { childList: true, subtree: true });
+
+  /* 彻底移除 #pager MutationObserver，改由统一渲染钩子触发，告别对冲闪动 */
+  window.__Y1_CAL_PATCH__ = patchHomeTile;
+  const attach = () => {
+    const p = P();
+    if (p?.onHomeRender) { p.onHomeRender(patchHomeTile); patchHomeTile(); return true; }
+    return false;
+  };
+  if (!attach()) {
+    setTimeout(patchHomeTile, 160);
+    setTimeout(patchHomeTile, 900);
+  }
   document.addEventListener('click', e => { if (e.target?.closest?.('#b-add-it')) setTimeout(patchHomeTile, 40); });
-  setTimeout(patchHomeTile, 120); setTimeout(patchHomeTile, 600);
 })();
