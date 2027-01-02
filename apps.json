@@ -1,129 +1,17 @@
 {
-  "updatedAt": "2025-05-01",
+  "updatedAt": "2027-01-02",
   "apps": [
-    {
-      "id": "clock",
-      "name": "时钟",
-      "mod": "Clock.js",
-      "type": "optional",
-      "icon": "clock",
-      "version": "1.1.0",
-      "desc": "世界时钟 · 闹钟 · 秒表 · 计时器",
-      "notes": "新增完整闹钟、0.01秒秒表和圆环计时器；支持搜索全球城市与时差拨轮。"
-    },
-    {
-      "id": "weather",
-      "name": "天气",
-      "mod": "Weather.js",
-      "type": "optional",
-      "icon": "weather",
-      "version": "1.0.0",
-      "desc": "7日温差条 · 逐小时 · 穿衣建议",
-      "notes": "黑白灰毛玻璃苹果风天气详情页与多城市缩略卡片。"
-    },
-    {
-      "id": "calendar",
-      "name": "日历",
-      "mod": "Calendar.js",
-      "type": "optional",
-      "icon": "calendar",
-      "version": "1.0.0",
-      "desc": "双指捏合缩放纯日历 · 节日提醒",
-      "notes": "支持双指捏合缩放与单日事项滑出查看。"
-    },
-    {
-      "id": "memorial",
-      "name": "纪念",
-      "mod": "Memorial.js",
-      "type": "optional",
-      "icon": "memorial",
-      "version": "1.0.0",
-      "desc": "照片底图倒数日 · 经期关怀",
-      "notes": "支持每张卡片单独换照片底图，并结合剧情写入贴心叮嘱。"
-    },
-    {
-      "id": "music",
-      "name": "音乐",
-      "mod": "Music.js",
-      "type": "optional",
-      "icon": "music",
-      "version": "1.2.0",
-      "desc": "黑胶唱针全屏 · 静音穿透白噪音",
-      "notes": "纯净听歌版，支持本地 MP3 与后台不中断播放。"
-    },
-    {
-      "id": "game",
-      "name": "游戏厅",
-      "mod": "Game.js",
-      "type": "optional",
-      "icon": "game",
-      "version": "1.1.0",
-      "desc": "12 款零 emoji 细线解压小游戏",
-      "notes": "接入原生 4×6 跨页桌面网格，可自由拖拽换页。"
-    },
-    {
-      "id": "wechat",
-      "name": "微聊",
-      "mod": "WeChat.js",
-      "type": "core",
-      "go": "chat",
-      "icon": "chat",
-      "version": "2.5.0",
-      "desc": "男主故事生活圈 · 群聊 · 表情防OOC",
-      "notes": "新增群聊多人接龙、整段全选批量导入表情链接、语音转文字与按人设防OOC开关。"
-    },
-    {
-      "id": "link",
-      "name": "线下小说",
-      "mod": "Link.js",
-      "type": "core",
-      "go": "ol",
-      "icon": "ol",
-      "version": "1.3.0",
-      "desc": "Kelivo 分段排版 · 线上线下联动",
-      "notes": "升级为场景头 + 毛玻璃旁白块 + 左竖线对话排版，支持一键收藏进记忆区。"
-    },
-    {
-      "id": "he",
-      "name": "他",
-      "mod": "He.js",
-      "type": "core",
-      "icon": "he",
-      "version": "1.1.0",
-      "desc": "TA 的人设卡与共用世界书挂载",
-      "notes": "专注管理角色档案与线上线下共用的世界书开关。"
-    },
-    {
-      "id": "me",
-      "name": "ME",
-      "mod": "Me.js",
-      "type": "core",
-      "icon": "me",
-      "version": "1.1.0",
-      "desc": "我的多套身份人设管理",
-      "notes": "按不同故事线独立切换我的人设卡。"
-    },
-    {
-      "id": "wb",
-      "name": "世界书",
-      "mod": "Wb.js",
-      "type": "core",
-      "go": "wb",
-      "icon": "wb",
-      "version": "1.1.0",
-      "desc": "Kelivo 双层折叠词条管理",
-      "notes": "支持整本导入导出、合集整理、关键词/常驻与优先级调节。"
-    },
-    {
-      "id": "store",
-      "name": "应用商店",
-      "mod": "Store.js",
-      "type": "core",
-      "go": "store",
-      "icon": "store",
-      "version": "1.0.0",
-      "desc": "软件下载卸载 · 更新中心 · 网页小应用",
-      "notes": "Y1Y1机专属软件货架，支持自由装卸与在线检查更新。"
-    }
+    { "id": "clock", "name": "时钟", "mod": "Clock.js", "type": "optional", "icon": "clock", "version": "1.1.0", "desc": "世界时钟 · 闹钟 · 秒表 · 计时器", "notes": "完整闹钟、0.01秒秒表与圆环计时器；支持搜索全球城市与时差拨轮。" },
+    { "id": "weather", "name": "天气", "mod": "Weather.js", "type": "optional", "icon": "weather", "version": "1.0.0", "desc": "7日温差条 · 逐小时 · 穿衣建议", "notes": "黑白灰毛玻璃苹果风天气详情页与多城市缩略卡片。" },
+    { "id": "calendar", "name": "日历", "mod": "Calendar.js", "type": "optional", "icon": "calendar", "version": "1.1.0", "desc": "双指捏合缩放纯日历 · 节日提醒", "notes": "优化桌面刷新机制，彻底修复与纪念图标对冲闪动的问题。" },
+    { "id": "memorial", "name": "纪念", "mod": "Memorial.js", "type": "optional", "icon": "memorial", "version": "1.0.0", "desc": "照片底图倒数日 · 经期关怀", "notes": "支持每张卡片单独换照片底图，并结合剧情写入贴心叮嘱。" },
+    { "id": "music", "name": "音乐", "mod": "Music.js", "type": "optional", "icon": "music", "version": "1.2.0", "desc": "黑胶唱针全屏 · 静音穿透白噪音", "notes": "纯净听歌版，支持本地 MP3 与后台不中断播放。" },
+    { "id": "game", "name": "游戏厅", "mod": "Game.js", "type": "optional", "icon": "game", "version": "1.1.0", "desc": "12 款零 emoji 细线解压小游戏", "notes": "接入原生 4×6 跨页桌面网格，可自由拖拽换页。" },
+    { "id": "wechat", "name": "微聊", "mod": "WeChat.js", "type": "core", "go": "chat", "icon": "chat", "version": "2.5.0", "desc": "男主故事生活圈 · 群聊 · 表情防OOC", "notes": "新增群聊多人接龙、整段全选批量导入表情链接、语音转文字与按人设防OOC开关。" },
+    { "id": "link", "name": "线下小说", "mod": "Link.js", "type": "core", "go": "ol", "icon": "ol", "version": "1.3.0", "desc": "Kelivo 分段排版 · 线上线下联动", "notes": "升级为场景头 + 毛玻璃旁白块 + 左竖线对话排版，支持一键收藏进记忆区。" },
+    { "id": "he", "name": "他", "mod": "He.js", "type": "core", "icon": "he", "version": "1.1.0", "desc": "TA 的人设卡与共用世界书挂载", "notes": "专注管理角色档案与线上线下共用的世界书开关。" },
+    { "id": "me", "name": "ME", "mod": "Me.js", "type": "core", "icon": "me", "version": "1.1.0", "desc": "我的多套身份人设管理", "notes": "按不同故事线独立切换我的人设卡。" },
+    { "id": "wb", "name": "世界书", "mod": "Wb.js", "type": "core", "go": "wb", "icon": "wb", "version": "1.1.0", "desc": "双层折叠词条管理", "notes": "支持整本导入导出、合集整理、关键词/常驻与优先级调节。" },
+    { "id": "store", "name": "应用商店", "mod": "Store.js", "type": "core", "go": "store", "icon": "store", "version": "1.1.0", "desc": "软件下载卸载 · 更新中心 · 网页小应用", "notes": "Y1Y1机专属软件货架，支持自由装卸与在线检查更新。" }
   ]
 }
