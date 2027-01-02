@@ -17,13 +17,13 @@
 .cm-qt{font-size:10.5px;padding:4px 8px;border-radius:8px;background:rgba(30,30,32,.07);color:var(--ink2);border-left:2px solid var(--dk);margin-bottom:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .wx2-rbar{position:relative;z-index:9;margin:4px 10px 0;padding:5px 10px;border-radius:11px;font-size:10.5px;display:none;align-items:center;justify-content:space-between;gap:6px;}
 .wx2-rbar.show{display:flex;}
-.wx2-bbar{position:relative;z-index:9;margin:4px 10px 0;padding:7px 11px;border-radius:12px;font-size:11px;color:#933849;background:rgba(255,240,242,.9);border:1px solid rgba(147,56,73,.2);display:none;align-items:center;justify-content:center;justify-content:space-between;gap:6px;}
+.wx2-bbar{position:relative;z-index:9;margin:4px 10px 0;padding:7px 11px;border-radius:12px;font-size:11px;color:#933849;background:rgba(255,240,242,.9);border:1px solid rgba(147,56,73,.2);display:none;align-items:center;justify-content:space-between;gap:6px;}
 .wx2-bbar.show{display:flex;}
 .wx2-subv{position:absolute;inset:0;z-index:34;display:none;flex-direction:column;overflow:hidden;background:rgba(var(--ui-rgb),max(.82,calc(var(--ga) + .24)));backdrop-filter:blur(24px) saturate(130%);-webkit-backdrop-filter:blur(24px) saturate(130%);}
 .wx2-subv.open{display:flex;}
-.wx2-seg{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border-radius:14px;flex-shrink:0;}
+.wx2-seg{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border-radius:14px;flex-shrink:0;width:100%;}
 .wx2-seg.s3{grid-template-columns:repeat(3,1fr);}
-.wx2-seg button{border:0;background:transparent;padding:7px 0;border-radius:10px;font-size:11px;font-weight:600;color:var(--m);cursor:pointer;font-family:inherit;}
+.wx2-seg button{border:0;background:transparent;padding:7px 0;border-radius:10px;font-size:11.5px;font-weight:600;color:var(--m);cursor:pointer;font-family:inherit;}
 .wx2-seg button.on{background:var(--dk);color:#fff;}
 .wx2-acct{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:14px;background:rgba(var(--ui-rgb),.65);border:1px solid #fff;cursor:pointer;margin-bottom:7px;}
 .wx2-acct:last-child{margin-bottom:0;}
@@ -43,7 +43,9 @@
 .wx2-mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:4px 0;}
 .wx2-mit{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;}
 .wx2-mit span{font-size:10px;color:var(--ink2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-#sk-list .stk-g,.stk-g{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:8px!important;}
+/* 外层 #sk-list 占满整行竖排，内部表情格子保持3列正方形 */
+#sk-list{display:flex!important;flex-direction:column!important;gap:9px!important;width:100%!important;}
+#sk-list .stk-g,#qstk-g{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:8px!important;width:100%!important;}
 .stk-card,.stk-c{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px;border-radius:14px;overflow:hidden;min-width:0;}
 .stk-card img,.stk-c img{width:100%!important;aspect-ratio:1/1;object-fit:contain;border-radius:10px;background:rgba(255,255,255,.62);display:block;}
 .stk-card b,.stk-card span,.stk-c span{font-size:10.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}
@@ -69,7 +71,6 @@
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(sc).padStart(2, '0')}` : `${m}:${String(sc).padStart(2, '0')}`;
   };
 
-  /* 表情包分类与角色习惯自动识别 + 手动调节 */
   const STK_MODE_LBL = { none: '不发表情', calm: '仅稳重文字', all: '全图库可用' };
   const stickerCat = s => {
     if (s?.cat === 'calm' || s?.cat === 'cute') return s.cat;
@@ -102,7 +103,6 @@
     return sq ? list.filter(s => strip(s.tag) === sq || (sq.length >= 2 && (strip(s.tag).includes(sq) || sq.includes(strip(s.tag))))) : [];
   };
 
-  /* 批量文本解析器：兼容「链接+下一行配字」「标签 链接」「Markdown」「纯链接」 */
   function parseBatchStickers(raw) {
     const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     const cleanTag = s => String(s || '').replace(/^[「『【\[("“'\-:：\s]+|[」』】\])"”'\s]+$/g, '').trim();
@@ -542,7 +542,7 @@
         </div>
         <div class="wx-grp gl">
           <div class="wx-row" id="wx2-fav-btn"><span class="wx2-rowic">${IC.fav}</span><span>收藏</span><span class="wi-v">${st.favorites.length} 条 ›</span></div>
-          <div class="wx-row" id="wx2-stk-btn"><span class="wx2-rowic">${IC.stk}</span><span>表情包图库（共用 · 支持批量导入）</span><span class="wi-v">${st.stickers.length} 张 ›</span></div>
+          <div class="wx-row" id="wx2-stk-btn"><span class="wx2-rowic">${IC.stk}</span><span>表情包图库（共用 · 批量导入）</span><span class="wi-v">${st.stickers.length} 张 ›</span></div>
           <div class="wx-row" id="wx2-mo-btn"><span class="wx2-rowic">${IC.mo}</span><span>我的朋友圈</span><span class="wi-v">›</span></div>
           <div class="wx-row" id="wx2-wl-btn"><span class="wx2-rowic">${IC.bag}</span><span>星屑钱包</span><span class="wi-v">${st.wallet?.coins ?? 0} ›</span></div>
         </div>
@@ -983,12 +983,11 @@
     document.getElementById('wx2-fav').classList.add('open');
   }
 
-  /* 表情包图库：已存管理（筛选/文字表情/清空） + 全选批量导入链接 */
+  /* 表情包图库：已存管理 + 全选批量导入链接 */
   function renderStickers() {
     const p = P(); if (!p) return;
     const st = ensureData(), esc = p.esc, box = document.getElementById('sk-list');
     if (!box) return;
-    box.style.display = 'flex'; box.style.flexDirection = 'column'; box.style.gap = '9px';
 
     const list = (st.stickers || []).filter(s => !stkFilter || String(s.tag || '').includes(stkFilter));
 
@@ -1008,20 +1007,20 @@
         </div>
         <div class="stk-g">${list.map(s => {
           const ct = stickerCat(s);
-          return `<div class="stk-card gl"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(s.src)}"/><b title="${esc(s.tag)}">${esc(s.tag)}</b><div class="btns" style="width:100%;"><button type="button" class="btn sm" style="flex:1;padding:4px 0;" data-skcat="${esc(s.id)}">${ct === 'calm' ? '稳重' : '可爱'}</button><button type="button" class="btn sm dg" style="padding:4px 7px;" data-sd="${esc(s.id)}">删</button></div></div>`;
+          return `<div class="stk-card gl"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(s.src)}"/><b title="${esc(s.tag)}">${esc(s.tag)}</b><div class="btns" style="width:100%;"><button type="button" class="btn sm" style="flex:1;min-width:0;padding:4px 0;" data-skcat="${esc(s.id)}">${ct === 'calm' ? '稳重' : '可爱'}</button><button type="button" class="btn sm dg" style="min-width:0;padding:4px 7px;" data-sd="${esc(s.id)}">删</button></div></div>`;
         }).join('') || '<div class="empty" style="grid-column:1/-1;">图库还是空的～点上面「批量导入链接」可整段全选导入，或点右上「+上传」</div>'}</div>
       ` : `
         <div class="card gl">
           <div class="lbl">整段全选粘贴一次导入（不限数量）</div>
-          <div class="hint" style="margin-bottom:7px;">直接把小红书/Word/备忘录里分享的表情链接清单<b>全选粘贴</b>进来，会自动把每张图的配字（如「小皇帝驾到！」）一起存好并跳过重复图！</div>
-          <textarea class="inp" id="sk2-bulk" style="min-height:175px;font-size:11.5px;line-height:1.5;" placeholder="支持格式举例：
+          <div class="hint" style="margin-bottom:8px;">把小红书/Word/备忘录里分享的表情链接清单<b>全选粘贴</b>进来，自动识别每张图配字并跳过重复图。</div>
+          <textarea class="inp" id="sk2-bulk" style="min-height:190px;font-size:11.5px;line-height:1.5;" placeholder="支持格式举例：
 https://pic1.imgdb.cn/i/xxx.jpg
 「小皇帝驾到！」
 
 或者：小皇帝驾到 https://pic1.imgdb.cn/i/xxx.jpg"></textarea>
-          <div class="row" style="margin:8px 0 6px;">
-            <span class="hint" id="sk2-bcnt" style="font-size:11px;">识别到 0 张表情</span>
-            <div style="display:flex;gap:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:9px 0 8px;">
+            <span class="hint" id="sk2-bcnt" style="font-size:11px;white-space:nowrap;">识别到 0 张表情</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button type="button" class="btn sm ${stkBatchCat === 'auto' ? 'dk' : ''}" data-bcat="auto">自动分类</button>
               <button type="button" class="btn sm ${stkBatchCat === 'cute' ? 'dk' : ''}" data-bcat="cute">全标可爱</button>
               <button type="button" class="btn sm ${stkBatchCat === 'calm' ? 'dk' : ''}" data-bcat="calm">全标稳重</button>
