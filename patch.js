@@ -7,11 +7,11 @@
   stEl.textContent = `[data-cid^="ext_"] .grip{display:none!important;}.is-ed [data-cid^="ext_"]{cursor:grab;}`;
   document.head.appendChild(stEl);
 
-  const BASE_VER = '6.1.1';
   const OLD_POS_KEY = 'pink_extra_app_pos_v1';
   const OLD_GAME_KEY = 'pink_game_app_pos_v1';
   const INSTALLED_KEY = 'pink_store_installed_v1';
   const MOD_VERS_KEY = 'pink_mod_vers_v1';
+  const BASE_VER = '6.2.0';
   const DEF_OPTIONAL = ['music', 'weather', 'calendar', 'memorial', 'game', 'clock'];
   const OPT_MODS = [
     { id: 'music', mod: 'Music.js' },
@@ -21,7 +21,7 @@
     { id: 'game', mod: 'Game.js' },
     { id: 'clock', mod: 'Clock.js' }
   ];
-  const CORE_MODS = ['Store.js', 'WeChat.js', 'He.js', 'Me.js', 'Link.js', 'Wb.js', 'Proactive.js'];
+  const CORE_MODS = ['He.js', 'Me.js', 'Link.js', 'Wb.js', 'Proactive.js', 'WeChat.js', 'Store.js'];
   const FILE_ID_MAP = {
     'He.js': 'he', 'Me.js': 'me', 'Link.js': 'link', 'Wb.js': 'wb',
     'Proactive.js': 'proactive', 'WeChat.js': 'wechat', 'Store.js': 'store',
@@ -94,21 +94,7 @@
     document.querySelectorAll('#pager .pink-game-tile:not(.pink-ext-tile)').forEach(el => el.remove());
   }
 
-  function fillTilesCompat() {
-    const p = window.__PP__, pg = document.getElementById('pager');
-    if (!p || !pg) return;
-    registry.forEach(def => {
-      const tile = pg.querySelector(`.cv-it[data-cid="ext_${def.id}"]`);
-      if (!tile) return;
-      tile.classList.add('pink-ext-tile', def.cls || '');
-      const inner = tile.querySelector('.cv-inner');
-      if (inner && !inner.querySelector('.cv-app')) {
-        inner.innerHTML = `<div class="cv-app"><div class="a-box">${def.svg}</div><span>${p.esc(def.label)}</span></div>`;
-      }
-    });
-  }
-
-  let syncing = false, needRedraw = false, syncTimer = null;
+  let syncing = false, syncTimer = null;
   function syncExtApps(forceRedraw = false) {
     if (syncing) return;
     cleanLegacyGameTiles();
@@ -162,20 +148,15 @@
       });
 
       if (changed) p.save();
-      if (changed || forceRedraw || needRedraw) {
-        needRedraw = false;
-        p.rHome?.();
-      }
-      fillTilesCompat();
+      if (changed || forceRedraw) p.rHome?.();
     } finally {
       syncing = false;
     }
   }
 
   const scheduleSync = () => {
-    needRedraw = true;
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => syncExtApps(false), 160);
+    syncTimer = setTimeout(() => syncExtApps(true), 120);
   };
 
   document.addEventListener('click', e => {
@@ -235,23 +216,13 @@
   });
 
   function loadModule(src, cb, errCb) {
-    if (loadedMods.has(src)) { cb?.(); return Promise.resolve(true); }
-    return new Promise(resolve => {
-      let done = false;
-      const fin = ok => {
-        if (done) return; done = true;
-        if (ok) { loadedMods.add(src); cleanLegacyGameTiles(); cb?.(); }
-        else errCb?.();
-        resolve(ok);
-      };
-      const s = document.createElement('script');
-      s.src = `${src}?v=${encodeURIComponent(getScriptVer(src))}`;
-      s.async = true;
-      s.onload = () => fin(true);
-      s.onerror = () => fin(false);
-      setTimeout(() => fin(false), 10000);
-      document.body.appendChild(s);
-    });
+    if (loadedMods.has(src)) { cb?.(); return; }
+    const s = document.createElement('script');
+    s.src = `${src}?v=${encodeURIComponent(getScriptVer(src))}`;
+    s.async = true;
+    s.onload = () => { loadedMods.add(src); cleanLegacyGameTiles(); cb?.(); };
+    s.onerror = () => { errCb?.(); };
+    document.body.appendChild(s);
   }
 
   const GAME_SVG = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8.5 10.2v3.6M6.7 12h3.6"/><circle cx="15.2" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="12.9" r=".9" fill="currentColor" stroke="none"/></svg>`;
@@ -320,9 +291,6 @@
   const installedSet = new Set(getInstalled());
   if (installedSet.has('game')) mountGame();
 
-  const tasks = [
-    ...CORE_MODS.map(src => loadModule(src)),
-    ...OPT_MODS.filter(o => installedSet.has(o.id)).map(o => loadModule(o.mod))
-  ];
-  Promise.all(tasks).then(() => syncExtApps(true));
+  CORE_MODS.forEach(src => loadModule(src));
+  OPT_MODS.forEach(o => { if (installedSet.has(o.id)) loadModule(o.mod); });
 })();
